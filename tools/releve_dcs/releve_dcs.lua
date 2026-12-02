@@ -6,9 +6,9 @@
 --                          api.helicopter_by_type (api = me_db_api of the game). env (optional, the globals: _G in
 --                          the game) lets the weapon and version sources reach global tables.
 --   M.to_json(t)           stable JSON: sorted keys (byte order), compact.
---   M.environment(env)     what the sources look for, as seen in the game, to correct a source.
---   M.summary(result)      one line of counts for the log.
---   M.run()                to call in the "gui" state: the three texts joined by M.SEP.
+--   M.environment(env[, clsids])  what the sources look for, as seen in the game, to correct a source.
+--   M.summary(result[, n_clsids]) one line of counts for the log.
+--   M.run(api, env)        to call in the "gui" state: the three texts joined by M.SEP.
 
 local M = {}
 
@@ -20,6 +20,8 @@ local huge = math.huge
 local FORMAT = 'mission-tools-releve/1'
 local ENV_FORMAT = 'mission-tools-releve-env/1'
 local MAX_DEPTH = 12
+local COPY_BUDGET = 100000       -- nodes per copied field
+local AIRCRAFT_PROBES = { 'Mi-24P', 'F-16C_50', 'UH-1H' }
 M.FORMAT = FORMAT
 M.SEP = '\n##mission-tools-releve-sep##\n'
 
@@ -67,29 +69,71 @@ local function sorted_strings(t)
 end
 
 ----------------------------------------------------------------------------------------------------------------
+-- numbers and keys as text
+local function number_text(v)
+  if v ~= v then return 'nan' end
+  if v == huge then return 'inf' end
+  if v == -huge then return '-inf' end
+  local s = sformat('%.14g', v)
+  return (sgsub(s, ',', '.'))
+end
+
+local KEY_PRIORITY = { string = 1, number = 2, boolean = 3 }
+
+-- The keys of a table that can be written, one entry per key text: {text=, key=, kind=}. When two keys give the same
+-- text ([1] and ["1"], [true] and ["true"]) the string key is kept, else the number, else the boolean, whatever the
+-- order of pairs. Sorted by byte order of the text when `sorted`.
+local function key_entries(t, sorted)
+  local best = {}
+  for k in pairs(t) do
+    local tk = type(k)
+    local p = KEY_PRIORITY[tk]
+    if p then
+      local txt
+      if tk == 'string' then txt = k elseif tk == 'number' then txt = number_text(k) else txt = tostring(k) end
+      local cur = best[txt]
+      if cur == nil or p < cur.p or (p == cur.p and tk == 'number' and k < cur.key) then
+        best[txt] = { text = txt, key = k, p = p, kind = tk }
+      end
+    end
+  end
+  local list = {}
+  for _, e in pairs(best) do list[#list + 1] = e end
+  if sorted then tsort(list, function(x, y) return bytelt(x.text, y.text) end) end
+  return list
+end
+
+----------------------------------------------------------------------------------------------------------------
 -- copy: strings, numbers, booleans and tables only. A function, userdata or thread is omitted with its key; a cycle
--- becomes "<cycle>"; a table below MAX_DEPTH levels becomes "<profond>". A key that is neither a string nor a number
--- is turned into text if it is a boolean, dropped otherwise.
-local function copy(v, depth, path)
+-- becomes "<cycle>"; a table below MAX_DEPTH levels becomes "<profond>"; past the node budget a value becomes
+-- "<trop>" (and budget.over is set). A boolean key is turned into text, a key of another type is dropped, and
+-- one entry only is kept per key text (see key_entries).
+local function copy(v, depth, path, budget)
   local t = type(v)
-  if t == 'string' or t == 'number' or t == 'boolean' then return v end
-  if t ~= 'table' then return nil end
+  if t ~= 'string' and t ~= 'number' and t ~= 'boolean' and t ~= 'table' then return nil end
+  budget.n = budget.n - 1
+  if budget.n < 0 then budget.over = true; return '<trop>' end
+  if t ~= 'table' then return v end
   if path[v] then return '<cycle>' end
   if depth > MAX_DEPTH then return '<profond>' end
   path[v] = true
   local out = {}
-  for k, x in pairs(v) do
-    local tk = type(k)
-    if tk == 'boolean' then k = tostring(k) elseif tk ~= 'string' and tk ~= 'number' then k = nil end
-    if k ~= nil then
-      local c = copy(x, depth + 1, path)
-      if c ~= nil then out[k] = c end
-    end
+  for _, e in ipairs(key_entries(v, false)) do
+    local k = e.key
+    if e.kind == 'boolean' then k = e.text end
+    local c = copy(v[e.key], depth + 1, path, budget)
+    if c ~= nil then out[k] = c end
   end
   path[v] = nil
   return out
 end
-M.copy = function(v) return copy(v, 1, {}) end
+-- copy of one value with a fresh budget; second result true when the budget ran out
+local function copy_value(v)
+  local budget = { n = COPY_BUDGET }
+  local c = copy(v, 1, {}, budget)
+  return c, budget.over == true
+end
+M.copy = function(v) return (copy_value(v)) end
 
 ----------------------------------------------------------------------------------------------------------------
 -- JSON
@@ -103,18 +147,8 @@ local function json_string(s)
 end
 
 local function json_number(v)
-  if v ~= v then return '"nan"' end
-  if v == huge then return '"inf"' end
-  if v == -huge then return '"-inf"' end
-  local s = sformat('%.14g', v)
-  return (sgsub(s, ',', '.'))
-end
-
-local function key_text(k)
-  local tk = type(k)
-  if tk == 'string' then return k end
-  if tk == 'number' then return json_number(k) end
-  return tostring(k)
+  if v ~= v or v == huge or v == -huge then return '"' .. number_text(v) .. '"' end
+  return number_text(v)
 end
 
 local function encode(v, buf, path)
@@ -145,18 +179,13 @@ local function encode(v, buf, path)
         end
         buf[#buf + 1] = ']'
       else
-        local entries = {}
-        for k, x in pairs(v) do entries[#entries + 1] = { key_text(k), type(k), x } end
-        tsort(entries, function(a, b)
-          if a[1] ~= b[1] then return bytelt(a[1], b[1]) end
-          return a[2] < b[2]
-        end)
+        local entries = key_entries(v, true)
         buf[#buf + 1] = '{'
         for i = 1, #entries do
           if i > 1 then buf[#buf + 1] = ',' end
-          buf[#buf + 1] = json_string(entries[i][1])
+          buf[#buf + 1] = json_string(entries[i].text)
           buf[#buf + 1] = ':'
-          encode(entries[i][3], buf, path)
+          encode(v[entries[i].key], buf, path)
         end
         buf[#buf + 1] = '}'
       end
@@ -183,9 +212,10 @@ local function first_field(e, fields)
   return nil
 end
 
+-- name and weight of each CLSID in a container. Returns the entries, how many have something, how many have a name.
 local function weapon_entries(container, clsids)
-  local out, n = {}, 0
-  if type(container) ~= 'table' then return out, n end
+  local out, n, named = {}, 0, 0
+  if type(container) ~= 'table' then return out, n, named end
   for i = 1, #clsids do
     local id = clsids[i]
     local ok = pcall(function()
@@ -196,14 +226,18 @@ local function weapon_entries(container, clsids)
       local entry = {}
       if type(name) == 'string' then entry.name = name end
       if weight ~= nil then
-        local c = copy(weight, 1, {})
+        local c = copy_value(weight)
         if c ~= nil then entry.weight = c end
       end
-      if entry.name ~= nil or entry.weight ~= nil then out[id] = entry; n = n + 1 end
+      if entry.name ~= nil or entry.weight ~= nil then
+        out[id] = entry
+        n = n + 1
+        if entry.name ~= nil then named = named + 1 end
+      end
     end)
-    if not ok then out[id] = nil end
+    if not ok and out[id] ~= nil then out[id] = nil; n = n - 1 end
   end
-  return out, n
+  return out, n, named
 end
 
 local function find_version(api, env)
@@ -229,6 +263,7 @@ local function clsids_of(pylons, set)
   end
 end
 
+-- Second result: the sorted list of the CLSID looked for (for M.environment and M.summary).
 function M.collect(api, env)
   if type(api) ~= 'table' then api = {} end
   if type(env) ~= 'table' then env = {} end
@@ -243,12 +278,18 @@ function M.collect(api, env)
   local function read_field(ty, u, field, store)
     local ok, e = pcall(function()
       local v = u[field]
-      if v ~= nil then store(v) end
+      if v ~= nil then
+        local c, over = copy_value(v)
+        if over then err(ty, field, 'copy budget exceeded') end
+        if c ~= nil then store(c) end
+      end
     end)
     if not ok then err(ty, field, e) end
   end
 
-  local function read_category(tbl, category)
+  local function read_category(key, category)
+    local okt, tbl = pcall(function() return api[key] end)
+    if not okt then err('(api)', key, tbl); return end
     if type(tbl) ~= 'table' then return end
     local names = sorted_strings(tbl)
     for k in pairs(tbl) do
@@ -266,45 +307,48 @@ function M.collect(api, env)
         if type(u) ~= 'table' then
           err(ty, '*', 'not a table (' .. type(u) .. ')')
         else
-          read_field(ty, u, 'DisplayName', function(v) entry.display_name = copy(v, 1, {}) end)
-          read_field(ty, u, 'HumanCockpit', function(v) if type(v) == 'boolean' then entry.human_cockpit = v end end)
-          read_field(ty, u, 'panelRadio', function(v) entry.panel_radio = copy(v, 1, {}) end)
-          read_field(ty, u, 'Pylons', function(v)
-            entry.pylons = copy(v, 1, {})
-            clsids_of(entry.pylons, clsid_set)
+          read_field(ty, u, 'DisplayName', function(c) entry.display_name = c end)
+          read_field(ty, u, 'HumanCockpit', function(c) if type(c) == 'boolean' then entry.human_cockpit = c end end)
+          read_field(ty, u, 'panelRadio', function(c) entry.panel_radio = c end)
+          read_field(ty, u, 'Pylons', function(c)
+            entry.pylons = c
+            clsids_of(c, clsid_set)
           end)
           for i = 1, #MASS_FIELDS do
             local f = MASS_FIELDS[i]
-            read_field(ty, u, f, function(v) entry.masses[f] = copy(v, 1, {}) end)
+            read_field(ty, u, f, function(c) entry.masses[f] = c end)
           end
         end
       end
     end
   end
 
-  read_category(api.plane_by_type, 'plane')
-  read_category(api.helicopter_by_type, 'helicopter')
+  read_category('plane_by_type', 'plane')
+  read_category('helicopter_by_type', 'helicopter')
 
-  -- weapons: the first source that names at least one CLSID is kept, for all of them
+  -- weapons: the source that names the most CLSID is kept, for all of them; on a tie the first in the order
   local clsids = {}
   for id in pairs(clsid_set) do clsids[#clsids + 1] = id end
   tsort(clsids, bytelt)
   if #clsids > 0 then
+    local best
     for i = 1, #WEAPON_SOURCES do
       local ok, container = pcall(WEAPON_SOURCES[i].get, api, env)
       if ok then
-        local found, n = weapon_entries(container, clsids)
-        if n > 0 then
-          res.weapons = found
-          res.sources.weapons = WEAPON_SOURCES[i].name
-          break
+        local found, n, named = weapon_entries(container, clsids)
+        if n > 0 and (best == nil or named > best.named) then
+          best = { found = found, named = named, name = WEAPON_SOURCES[i].name }
         end
       end
+    end
+    if best then
+      res.weapons = best.found
+      res.sources.weapons = best.name
     end
   end
 
   res.dcs_version = find_version(api, env)
-  return res
+  return res, clsids
 end
 
 ----------------------------------------------------------------------------------------------------------------
@@ -323,7 +367,7 @@ local function key_types(t)
   return out
 end
 
-local function describe_container(c)
+local function describe_container(c, clsids)
   local d = { type = type(c) }
   if type(c) == 'table' then
     local n = 0
@@ -336,14 +380,37 @@ local function describe_container(c)
       d.sample_type = type(e)
       if type(e) == 'table' then d.sample_fields = key_types(e) end
     end
+    -- named: the entries that carry a name, among the CLSID looked for when they are given, else among all
+    local named = 0
+    local function has_name(e)
+      if type(e) ~= 'table' then return false end
+      return type(first_field(e, WEAPON_NAME_FIELDS)) == 'string'
+    end
+    if clsids then
+      for i = 1, #clsids do
+        local ok, r = pcall(function() return has_name(c[clsids[i]]) end)
+        if ok and r then named = named + 1 end
+      end
+    else
+      for _, e in pairs(c) do
+        local ok, r = pcall(has_name, e)
+        if ok and r then named = named + 1 end
+      end
+    end
+    d.named = named
   end
   return d
 end
 
-function M.environment(env)
+function M.environment(env, clsids)
   if type(env) ~= 'table' then env = {} end
-  local res = { format = ENV_FORMAT, me_db_api = {}, globals = {}, weapon_sources = {}, version_sources = {} }
-  local api = env.me_db_api
+  local res = { format = ENV_FORMAT, me_db_api = {}, globals = {}, weapon_sources = {}, version_sources = {},
+                aircraft_fields = {}, errors = {} }
+  local oka, api = pcall(function() return env.me_db_api end)
+  if not oka then
+    res.errors[#res.errors + 1] = 'me_db_api : ' .. tostring(api)
+    api = nil
+  end
   res.me_db_api_type = type(api)
   if type(api) == 'table' then res.me_db_api = key_types(api) end
   for i = 1, #ENV_GLOBALS do
@@ -358,7 +425,10 @@ function M.environment(env)
   end
   for i = 1, #WEAPON_SOURCES do
     local ok, c = pcall(WEAPON_SOURCES[i].get, api, env)
-    if ok then res.weapon_sources[WEAPON_SOURCES[i].name] = describe_container(c) end
+    if ok then
+      local okd, d = pcall(describe_container, c, clsids)
+      if okd then res.weapon_sources[WEAPON_SOURCES[i].name] = d end
+    end
   end
   for i = 1, #VERSION_SOURCES do
     local ok, v = pcall(VERSION_SOURCES[i].get, api, env)
@@ -368,11 +438,36 @@ function M.environment(env)
       res.version_sources[VERSION_SOURCES[i].name] = d
     end
   end
+  -- the fields of a few aircraft, to find a panelRadio or a Pylons that would be named otherwise
+  if type(api) == 'table' then
+    local wanted = {}
+    local tables = {}
+    for _, key in ipairs({ 'plane_by_type', 'helicopter_by_type' }) do
+      local ok, tbl = pcall(function() return api[key] end)
+      if ok and type(tbl) == 'table' then
+        tables[#tables + 1] = tbl
+        local names = sorted_strings(tbl)
+        if names[1] then wanted[names[1]] = true end
+      else
+        res.errors[#res.errors + 1] = key .. ' : ' .. (ok and ('not a table (' .. type(tbl) .. ')') or tostring(tbl))
+      end
+    end
+    for i = 1, #AIRCRAFT_PROBES do wanted[AIRCRAFT_PROBES[i]] = true end
+    for ty in pairs(wanted) do
+      for i = 1, #tables do
+        local ok, u = pcall(function() return tables[i][ty] end)
+        if ok and type(u) == 'table' then
+          res.aircraft_fields[ty] = key_types(u)
+          break
+        end
+      end
+    end
+  end
   return res
 end
 
 ----------------------------------------------------------------------------------------------------------------
-function M.summary(res)
+function M.summary(res, n_clsids)
   local planes, helis, human, radio, pylons, weapons, nerr = 0, 0, 0, 0, 0, 0, 0
   for _, a in pairs(res.aircraft) do
     if a.category == 'plane' then planes = planes + 1 else helis = helis + 1 end
@@ -382,16 +477,22 @@ function M.summary(res)
   end
   for _ in pairs(res.weapons) do weapons = weapons + 1 end
   for _ in pairs(res.errors) do nerr = nerr + 1 end
-  return sformat('types=%d planes=%d helicopters=%d human_cockpit=%d panel_radio=%d pylons=%d weapons=%d errors=%d '
-    .. 'weapons_source=%s dcs_version=%s', planes + helis, planes, helis, human, radio, pylons, weapons, nerr,
-    tostring(res.sources.weapons), tostring(res.dcs_version))
+  return sformat('types=%d planes=%d helicopters=%d human_cockpit=%d panel_radio=%d pylons=%d clsids=%d weapons=%d '
+    .. 'errors=%d weapons_source=%s dcs_version=%s', planes + helis, planes, helis, human, radio, pylons,
+    n_clsids or 0, weapons, nerr, tostring(res.sources.weapons), tostring(res.dcs_version))
 end
 
--- To call in the "gui" state: the releve, the environment and the summary line, joined by M.SEP.
-function M.run()
-  local g = _G
-  local res = M.collect(g.me_db_api, g)
-  return M.to_json(res) .. M.SEP .. M.to_json(M.environment(g)) .. M.SEP .. M.summary(res)
+-- To call in the "gui" state with the table me_db_api and the globals: the releve, the environment and the summary
+-- line, joined by M.SEP. Without arguments: me_db_api and _G of the state.
+function M.run(api, env)
+  if type(env) ~= 'table' then env = _G end
+  if api == nil then
+    local ok, v = pcall(function() return env.me_db_api end)
+    if ok then api = v end
+  end
+  local res, clsids = M.collect(api, env)
+  local envres = M.environment(env, clsids)
+  return M.to_json(res) .. M.SEP .. M.to_json(envres) .. M.SEP .. M.summary(res, #clsids)
 end
 
 return M

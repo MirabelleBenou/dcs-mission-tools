@@ -277,38 +277,171 @@ def test_run_gives_three_parts_json_json_summary(lua):
     assert json.loads(parts[0].decode('utf-8'))['format'] == 'mission-tools-releve/1'
     assert json.loads(parts[1].decode('utf-8'))['format'] == 'mission-tools-releve-env/1'
     assert parts[2].decode('utf-8') == ('types=7 planes=5 helicopters=2 human_cockpit=2 panel_radio=2 pylons=3 '
-                                        'weapons=3 errors=2 weapons_source=me_db_api.db.Weapons.ByCLSID '
+                                        'clsids=4 weapons=3 errors=2 weapons_source=me_db_api.db.Weapons.ByCLSID '
                                         'dcs_version=' + VERSION)
     # le séparateur ne peut pas se trouver dans du JSON : il porte des retours à la ligne, que le JSON écrit échappés
     assert b'\n' not in parts[0] and b'\n' not in parts[1]
+
+
+# ---- l'addendum : même octets sous les deux interpréteurs, budget, armes, clés, lectures sous pcall
+def build(name):
+    rt = RUNTIMES[name].LuaRuntime(encoding=None)
+    rt.execute(b'M = (function()\n' + MODULE.read_bytes() + b'\nend)()')
+    rt.execute(FIXTURE.read_bytes())
+    return rt
+
+
+def test_same_bytes_under_both_interpreters():
+    """pairs ne parcourt pas les tables dans le même ordre sous Lua 5.1 et LuaJIT : les octets sont les mêmes."""
+    extra = ("me_db_api.plane_by_type.Z = { panelRadio = { [1] = 'n', ['1'] = 's', [true] = 'b', ['true'] = 'sb', "
+             "[0.1 + 0.2] = 'a', [0.3] = 'c', [1/0] = 'i', z = 1, y = 2, x = 3 } }\n")
+    out = {}
+    for name in RUNTIMES:
+        rt = build(name)
+        rt.execute(extra.encode())
+        out[name] = (rt.execute(b'return M.to_json(M.collect(me_db_api, _G))'),
+                     rt.execute(b'return M.to_json(M.environment(_G))'),
+                     rt.execute(b'return M.run()'))
+    assert out['lua51'] == out['luajit21']
+    assert b'"1":"s"' in out['lua51'][0] and b'"true":"sb"' in out['lua51'][0]
+
+
+def test_copy_budget_is_per_field(lua):
+    prog = ("local s = {}; for i = 1, 1000 do s[i] = i end\n"
+            "local big = {}; for i = 1, 200 do big[i] = s end\n"          # 200 x 1001 nodes : trop
+            "local mid = {}; for i = 1, 90 do mid[i] = s end\n"           # 90 x 1001 : passe
+            "return { plane_by_type = { P = { panelRadio = big, Pylons = mid, EmptyWeight = 5 } } }")
+    r = json.loads(run(lua, 'return M.to_json(M.collect((function()\n%s\nend)(), nil))' % prog).decode('utf-8'))
+    p = r['aircraft']['P']
+    flat = json.dumps(p['panel_radio'])
+    assert '"<trop>"' in flat and len(flat) < 2_000_000
+    assert 'P : panelRadio : copy budget exceeded' in r['errors']
+    assert not any('Pylons' in e for e in r['errors'])
+    assert len(p['pylons']) == 90 and p['pylons'][0] == list(range(1, 1001))      # recopié à chaque endroit
+    assert p['masses'] == {'EmptyWeight': 5}
+
+
+def test_weapon_source_with_the_most_named_clsid(lua):
+    base = "plane_by_type = { P = { Pylons = { { Launchers = { { CLSID = 'X' }, { CLSID = 'Y' } } } } } }"
+    # la première source ne donne que des masses, la deuxième nomme : la deuxième l'emporte
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { Weight = 1 } } } }, "
+                        "Weapons = { ByCLSID = { X = { name = 'Two' } } } }" % base)
+    assert r['sources'] == {'weapons': 'me_db_api.Weapons.ByCLSID'} and r['weapons'] == {'X': {'name': 'Two'}}
+    # la troisième en nomme deux, la première un : la troisième
+    env = "{ db = { Weapons = { ByCLSID = { X = { name = 'a' }, Y = { name = 'b' } } } } }"
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'one' } } } } }" % base, env)
+    assert r['sources'] == {'weapons': 'db.Weapons.ByCLSID'} and sorted(r['weapons']) == ['X', 'Y']
+    # égalité : la première dans l'ordre
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'one' } } } }, "
+                        "Weapons = { ByCLSID = { Y = { name = 'two' } } } }" % base)
+    assert r['sources'] == {'weapons': 'me_db_api.db.Weapons.ByCLSID'}
+    # un seul poids, aucun nom : la première source qui répond
+    r = collect_of(lua, "{ %s, Weapons = { ByCLSID = { X = { Weight = 1 } } } }" % base)
+    assert r['sources'] == {'weapons': 'me_db_api.Weapons.ByCLSID'} and r['weapons'] == {'X': {'weight': 1}}
+
+
+def test_environment_counts_named_per_source(lua):
+    api = ("{ db = { Weapons = { ByCLSID = { X = { name = 'a' }, Y = { Weight = 2 }, Z = { name = 'c' } } } } }")
+    out = run(lua, 'return M.to_json(M.environment({ me_db_api = %s }, { "X", "Y" }))' % api)
+    assert json.loads(out.decode('utf-8'))['weapon_sources']['me_db_api.db.Weapons.ByCLSID']['named'] == 1
+    out = run(lua, 'return M.to_json(M.environment({ me_db_api = %s }))' % api)
+    assert json.loads(out.decode('utf-8'))['weapon_sources']['me_db_api.db.Weapons.ByCLSID']['named'] == 2
+    # M.run : les CLSID cherchés sont ceux du relevé (4 dans le faux), 3 nommés
+    parts = run(lua, 'return M.run()').split(run(lua, 'return M.SEP'))
+    env = json.loads(parts[1].decode('utf-8'))
+    assert env['weapon_sources']['me_db_api.db.Weapons.ByCLSID']['named'] == 3
+    assert b'clsids=4 weapons=3' in parts[2]
+
+
+def test_environment_aircraft_fields(lua):
+    e = json.loads(run(lua, 'return M.to_json(M.environment(_G))').decode('utf-8'))
+    assert sorted(e['aircraft_fields']) == ['FakeHeli-A', 'FakePlane-A']        # le premier de chaque, ordre des octets
+    assert e['aircraft_fields']['FakePlane-A']['panelRadio'] == 'table'
+    assert e['aircraft_fields']['FakeHeli-A']['Pylons'] == 'table'
+    api = ("{ plane_by_type = { ['F-16C_50'] = { Pylons = {}, other = 1 }, ['A-1'] = { x = 1 }, B = { y = 2 } }, "
+           "helicopter_by_type = { ['Mi-24P'] = { panelRadio = {} }, ['UH-1H'] = { z = 'x' }, ['Ka-50'] = {} } }")
+    e = json.loads(run(lua, 'return M.to_json(M.environment({ me_db_api = %s }))' % api).decode('utf-8'))
+    assert e['aircraft_fields'] == {'A-1': {'x': 'number'}, 'F-16C_50': {'Pylons': 'table', 'other': 'number'},
+                                    'Ka-50': {}, 'Mi-24P': {'panelRadio': 'table'}, 'UH-1H': {'z': 'string'}}
+
+
+def test_json_keys_inf_and_collisions(lua):
+    assert to_json_bytes(lua, '{ [1/0] = 1, [-1/0] = 2 }') == b'{"-inf":2,"inf":1}'
+    # une entrée par clé texte : la clé texte, sinon le nombre, sinon le booléen
+    assert to_json_bytes(lua, "{ [1] = 1, ['1'] = 2, [true] = 3, ['true'] = 4, x = 5 }") == \
+        b'{"1":2,"true":4,"x":5}'
+    assert to_json_bytes(lua, '{ [1] = 1, [true] = 3 }') == b'{"1":1,"true":3}'
+    assert to_json_bytes(lua, '{ [0.1 + 0.2] = "a", [0.3] = "b" }') == b'{"0.3":"b"}'
+    assert to_json_bytes(lua, "{ [true] = 3, ['true'] = 4 }") == b'{"true":4}'
+
+
+@pytest.mark.parametrize('order', ['asc', 'desc'])
+def test_copy_collisions_do_not_depend_on_insertion_order(lua, order):
+    steps = ["t[1] = 'n'", "t['1'] = 's'", "t[true] = 'b'", "t['true'] = 'sb'", "t[0.1 + 0.2] = 'a'", "t[0.3] = 'c'"]
+    if order == 'desc':
+        steps.reverse()
+    prog = "local t = {}; %s; return { plane_by_type = { P = { panelRadio = t } } }" % '; '.join(steps)
+    r = json.loads(run(lua, 'return M.to_json(M.collect((function() %s end)(), nil))' % prog).decode('utf-8'))
+    assert r['aircraft']['P']['panel_radio'] == {'1': 's', 'true': 'sb', '0.3': 'c'}
+
+
+def test_reads_of_the_tables_are_under_pcall(lua):
+    api = ("setmetatable({ helicopter_by_type = { H = { EmptyWeight = 1 } } }, "
+           "{ __index = function(_, k) if k == 'plane_by_type' then error('nope') end end })")
+    r = collect_of(lua, api)
+    assert r['aircraft'] == {'H': {'category': 'helicopter', 'masses': {'EmptyWeight': 1}}}
+    assert len(r['errors']) == 1 and re.fullmatch(r'\(api\) : plane_by_type : .*nope', r['errors'][0])
+    bad_env = "setmetatable({}, { __index = function() error('bad') end })"
+    e = json.loads(run(lua, 'return M.to_json(M.environment(%s))' % bad_env).decode('utf-8'))
+    assert e['me_db_api'] == {} and len(e['errors']) == 1 and e['errors'][0].startswith('me_db_api : ')
+    out = run(lua, 'return M.run(nil, %s)' % bad_env)             # ne lève pas
+    assert out.split(run(lua, 'return M.SEP'))[0].startswith(b'{"aircraft":{}')
 
 
 # ------------------------------------------------------------------------------------------------ le crochet
 class Game:
     """DCS simulé pour le crochet : un état hôte (le crochet) et un état gui (où net.dostring_in exécute le code)."""
 
-    def __init__(self, tmp_path, module_src=None, patch_dirs=True):
+    def __init__(self, tmp_path, module_src=b'__DEFAULT__', patch_dirs=True, chunk=None, out_exists=True,
+                 has_log=True, version=None):
+        if module_src == b'__DEFAULT__':
+            module_src = MODULE.read_bytes()
         self.out_dir = tmp_path / 'out'
-        self.out_dir.mkdir()
+        if out_exists:
+            self.out_dir.mkdir()
         self.module_path = tmp_path / 'mod' / 'releve_dcs.lua'
         self.module_path.parent.mkdir()
         if module_src is not None:
             self.module_path.write_bytes(module_src)
-        self.answer = False          # False : gui ne répond pas (chaîne vide) ; 'raise' : net.dostring_in lève une erreur
+        self.answer = True           # False : gui répond une chaîne vide ; 'raise' : net.dostring_in lève une erreur
         self.calls = 0
+        self.slices = 0
+        self.tamper = None           # tamper(code, résultat) -> résultat, pour les appels de tranche et le gros appel
+        self.game_log = []           # ce que reçoit log.write
+        self.printed = []            # ce que reçoit print
         self.gui = lupa.lua51.LuaRuntime(encoding=None)
         self.host = lupa.lua51.LuaRuntime(encoding=None)
         host = self.host
         host.execute(b'__t = 0; __cb = nil\n'
                      b'lfs = { writedir = function() return "/nonexistent/" end }\n'
                      b'DCS = { getRealTime = function() return __t end, setUserCallbacks = function(c) __cb = c end }')
-        host.globals().net = host.table_from({b'dostring_in': self._dostring_in})
+        g = host.globals()
+        g.net = host.table_from({b'dostring_in': self._dostring_in})
+        g.print = lambda *a: self.printed.append(b' '.join(a).decode('utf-8'))
+        if has_log:
+            g[b'__logw'] = lambda name, level, line: self.game_log.append((name, level, line.decode('utf-8')))
+            host.execute(b'log = { INFO = 1, write = function(a, b, c) __logw(a, b, c) end }')
+        if version is not None:
+            host.execute(('__DCS_VERSION__ = %r' % version).encode())
         hook = HOOK.read_text('utf-8')
         if patch_dirs:                                   # les deux lignes que l'on change à la main, et elles seules
             hook, n1 = re.subn(r'^local OUT_DIR = .*$', "local OUT_DIR = '%s/'" % self.out_dir, hook, flags=re.M)
             hook, n2 = re.subn(r'^local MODULE_PATH = .*$', "local MODULE_PATH = '%s'" % self.module_path, hook,
                                flags=re.M)
             assert (n1, n2) == (1, 1)
+        if chunk:
+            hook, n = re.subn(r'^local CHUNK = \d+', 'local CHUNK = %d' % chunk, hook, flags=re.M)
+            assert n == 1
         host.execute(hook.encode('utf-8'))
         assert host.eval(b'type(__cb)') == b'table'
 
@@ -319,22 +452,45 @@ class Game:
             raise RuntimeError('gui is not there')
         if not self.answer:
             return b''
+        is_slice = code.startswith(b'return __mt_releve:sub(')
+        self.slices += is_slice
         try:
             r = self.gui.execute(code)
         except Exception as e:                           # une erreur de compilation : le texte de l'erreur
             return str(e).encode('utf-8')
+        if self.tamper:
+            r = self.tamper(code, r)
         return r if r is not None else b''
+
+    def fill(self):
+        self.gui.execute(FIXTURE.read_bytes())
 
     def frame(self, t):
         self.host.execute(('__t = %r' % t).encode())
         self.host.execute(b'__cb.onSimulationFrame()')
 
+    def export(self, t=1):
+        """Gui rempli : deux rappels de suite avec la même réponse."""
+        self.fill()
+        self.frame(t)
+        self.frame(t + 2)
+
     def files(self):
         return {p.name: p.read_bytes() for p in sorted(self.out_dir.iterdir())}
 
+    def log(self):
+        f = self.out_dir / 'releve_dcs.log'
+        return f.read_text('utf-8') if f.exists() else ''
 
-def lua_game(tmp_path):
-    return Game(tmp_path, MODULE.read_bytes())
+    def mt_releve(self):
+        return self.gui.globals()[b'__mt_releve']
+
+
+def direct_run():
+    rt = lupa.lua51.LuaRuntime(encoding=None)
+    rt.execute(b'M = (function()\n' + MODULE.read_bytes() + b'\nend)()')
+    rt.execute(FIXTURE.read_bytes())
+    return rt.execute(b'return M.run(me_db_api, _G)').split(rt.execute(b'return M.SEP'))
 
 
 def test_hook_default_lines_are_the_two_to_change_by_hand():
@@ -350,50 +506,133 @@ def test_hook_loads_with_its_default_lines(tmp_path):
     g = Game(tmp_path, patch_dirs=False)
     g.frame(0)
     g.frame(2)
-    assert g.calls == 2 and g.files() == {}
+    assert g.calls == 2 and g.files() == {}              # le journal par défaut n'existe pas ici : repli vers log.write
+    assert any('hook loaded' in line for _, _, line in g.game_log)
 
 
-def test_hook_writes_nothing_until_gui_answers_then_writes_once(tmp_path):
-    g = lua_game(tmp_path)
+def test_hook_writes_its_loading_line_and_no_json(tmp_path):
+    g = Game(tmp_path, version='9.8.7')
+    assert list(g.files()) == ['releve_dcs.log'] and g.calls == 0
+    line = g.log().strip()
+    assert re.fullmatch(r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d hook loaded: OUT_DIR=%s/ MODULE_PATH=%s '
+                        r'__DCS_VERSION__=9\.8\.7' % (re.escape(str(g.out_dir)), re.escape(str(g.module_path))), line)
+    (tmp_path / 'b').mkdir()
+    g2 = Game(tmp_path / 'b')
+    assert '__DCS_VERSION__=nil' in g2.log()
+
+
+def test_hook_waits_and_logs_each_change_of_answer_once(tmp_path):
+    g = Game(tmp_path)
+    g.answer = False
     g.frame(0)
     g.frame(0.5)                                         # moins d'une seconde : pas de nouvel essai
     assert g.calls == 1
-    g.answer = 'raise'
     g.frame(2)
-    g.frame(4)
-    g.answer = False
+    g.frame(4)                                           # la même réponse : pas de nouvelle ligne
+    g.answer = 'raise'
     g.frame(6)
-    assert g.calls == 4 and g.files() == {}              # gui ne répond pas : rien d'écrit
+    g.frame(8)
     g.answer = True
-    g.frame(8)                                           # gui répond mais n'a pas me_db_api : rien d'écrit
-    assert g.calls == 5 and g.files() == {}
-    g.gui.execute(FIXTURE.read_bytes())
-    g.frame(10)
+    g.frame(10)                                          # me_db_api n'existe pas dans gui
+    g.gui.execute(b'me_db_api = { plane_by_type = {}, helicopter_by_type = {} }')
+    g.frame(12)
+    g.gui.execute(b'me_db_api.plane_by_type.A = {}')     # avions remplis, hélicoptères vides : pas prêt
+    g.frame(14)
+    answers = [ln for ln in g.log().splitlines() if 'gui answered' in ln]
+    assert len(answers) == 5
+    assert '(empty)' in answers[0] and 'error: ' in answers[1] and 'gui is not there' in answers[1]
+    assert 'me_db_api=nil' in answers[2] and 'planes=0 helicopters=0' in answers[3]
+    assert 'planes=1 helicopters=0' in answers[4] and all('(not ready)' in a for a in answers)
+    assert sorted(g.files()) == ['releve_dcs.log'] and 'running the module' not in g.log()
+    assert g.calls == 8
+
+
+def test_hook_exports_once_after_the_same_answer_twice(tmp_path):
+    g = Game(tmp_path)
+    g.fill()
+    g.frame(0)                                           # première réponse prête : on attend la même
+    assert sorted(g.files()) == ['releve_dcs.log']
+    assert 'planes=5 helicopters=2 (tables filled; waiting for the same answer once more)' in g.log()
+    g.gui.execute(b'me_db_api.plane_by_type.Extra = { }')   # les comptes changent : la seconde réponse diffère
+    g.frame(2)
+    assert sorted(g.files()) == ['releve_dcs.log']
+    g.frame(4)                                           # même réponse que la précédente : export
     files = g.files()
     assert sorted(files) == ['releve_dcs.json', 'releve_dcs.log', 'releve_env.json']
-    # le contenu : celui de M.run() sous le même état
-    rt = lupa.lua51.LuaRuntime(encoding=None)
-    rt.execute(b'M = (function()\n' + MODULE.read_bytes() + b'\nend)()')
-    rt.execute(FIXTURE.read_bytes())
-    expected = rt.execute(b'return M.run()').split(rt.execute(b'return M.SEP'))
+    log = g.log()
+    assert 'ready: planes=6 helicopters=2' in log and 'running the module (' in log
+    assert log.index('ready: ') < log.index('running the module')
+    j = json.loads(files['releve_dcs.json'].decode('utf-8'))
+    assert 'Extra' in j['aircraft'] and j['format'] == 'mission-tools-releve/1'
+    assert g.mt_releve() is None
+    # puis plus rien : ni appel à gui, ni fichier touché
+    calls = g.calls
+    stamp = {p.name: p.stat().st_mtime_ns for p in g.out_dir.iterdir()}
+    for t in (6, 8, 20, 100):
+        g.frame(t)
+    assert g.calls == calls and g.files() == files
+    assert {p.name: p.stat().st_mtime_ns for p in g.out_dir.iterdir()} == stamp
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['mod', 'out']       # rien écrit ailleurs
+
+
+def test_hook_content_is_what_the_module_gives_and_the_log_has_the_counts(tmp_path):
+    g = Game(tmp_path)
+    g.export()
+    files = g.files()
+    expected = direct_run()
     assert files['releve_dcs.json'] == expected[0]
     assert files['releve_env.json'] == expected[1]
-    assert json.loads(files['releve_dcs.json'].decode('utf-8'))['format'] == 'mission-tools-releve/1'
-    log = files['releve_dcs.log'].decode('utf-8')
+    log = g.log()
     lines = log.splitlines()
     assert all(re.match(r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ', ln) for ln in lines)
     assert str(g.module_path) in log
     assert '%s/releve_dcs.json (%d bytes' % (g.out_dir, len(expected[0])) in log
     assert '%s/releve_env.json (%d bytes' % (g.out_dir, len(expected[1])) in log
-    assert expected[2].decode('utf-8') in log            # types=7 ... errors=2 weapons_source=...
-    # puis plus rien : ni appel à gui, ni fichier touché
+    assert expected[2].decode('utf-8') in log            # types=7 ... clsids=4 weapons=3 errors=2 ...
+    assert g.mt_releve() is None
+
+
+def test_hook_reads_the_result_in_slices(tmp_path):
+    g = Game(tmp_path, chunk=100)
+    g.export()
+    expected = direct_run()
+    total = len(expected[0]) + len(expected[1]) + len(expected[2]) + 2 * len(b'\n##mission-tools-releve-sep##\n')
+    assert g.slices == -(-total // 100) > 10
+    assert g.files()['releve_dcs.json'] == expected[0] and g.files()['releve_env.json'] == expected[1]
+    assert g.mt_releve() is None
+
+
+def cut_slice(code, r):
+    return r[:-1] if code.startswith(b'return __mt_releve:sub(') and code.endswith(b', 200)') else r
+
+
+def announce(delta):
+    def tamper(code, r):
+        if isinstance(r, bytes) and r.startswith(b'OK '):
+            return b'OK %d' % (int(r[3:]) + delta)
+        return r
+    return tamper
+
+
+@pytest.mark.parametrize('tamper, expected_in_log', [
+    (cut_slice, 'slice at byte 101 has 99 bytes, expected 100'),
+    (announce(+5), 'has '),                              # annonce trop longue : la dernière tranche est trop courte
+    (announce(-5), 'gui holds '),                        # annonce trop courte : gui en détient plus
+    (lambda code, r: (_ for _ in ()).throw(RuntimeError('boom')) if code.startswith(b'return __mt_releve:sub(')
+     else r, 'slice at byte 1 failed'),
+])
+def test_hook_writes_no_json_when_the_transfer_breaks(tmp_path, tamper, expected_in_log):
+    g = Game(tmp_path, chunk=100)
+    g.tamper = tamper
+    g.export()
+    assert sorted(g.files()) == ['releve_dcs.log']
+    log = g.log()
+    assert expected_in_log in log and 'nothing written' in log
+    assert g.mt_releve() is None
     calls = g.calls
-    stamp = {p.name: p.stat().st_mtime_ns for p in g.out_dir.iterdir()}
-    for t in (12, 14, 20, 100):
-        g.frame(t)
-    assert g.calls == calls and g.files() == files
-    assert {p.name: p.stat().st_mtime_ns for p in g.out_dir.iterdir()} == stamp
-    assert sorted(p.name for p in tmp_path.iterdir()) == ['mod', 'out']       # rien écrit ailleurs
+    g.frame(10)
+    g.frame(12)
+    assert g.calls == calls                              # définitif jusqu'à la fermeture du jeu
 
 
 @pytest.mark.parametrize('module_src, expected_in_log', [
@@ -404,23 +643,40 @@ def test_hook_writes_nothing_until_gui_answers_then_writes_once(tmp_path):
 ])
 def test_hook_logs_a_module_error_and_does_not_raise(tmp_path, module_src, expected_in_log):
     g = Game(tmp_path, module_src)
-    g.answer = True
-    g.gui.execute(FIXTURE.read_bytes())
-    g.frame(0)                                           # aucune exception ne remonte
+    g.export()                                           # aucune exception ne remonte
     files = g.files()
     assert list(files) == ['releve_dcs.log']
-    assert expected_in_log in files['releve_dcs.log'].decode('utf-8')
+    assert expected_in_log in g.log()
+    assert g.mt_releve() is None
     calls = g.calls
-    g.frame(2)
-    g.frame(4)
+    g.frame(10)
+    g.frame(12)
     assert g.calls == calls and g.files() == files       # un échec est définitif jusqu'à la fermeture du jeu
 
 
+def test_hook_falls_back_to_the_game_log_when_its_journal_fails(tmp_path):
+    g = Game(tmp_path, out_exists=False)
+    g.export()
+    assert not g.out_dir.exists()
+    names = {n for n, _, _ in g.game_log}
+    assert names == {b'MissionToolsReleve'} and {lv for _, lv, _ in g.game_log} == {1}
+    text = '\n'.join(line for _, _, line in g.game_log)
+    for part in ('hook loaded', 'gui answered', 'ready: ', 'running the module', 'releve_dcs.json', 'FAILED'):
+        assert part in text, part
+    assert g.printed == []
+
+
+def test_hook_falls_back_to_print_without_a_game_log(tmp_path):
+    g = Game(tmp_path, out_exists=False, has_log=False)
+    g.frame(0)
+    assert any('hook loaded' in line for line in g.printed) and g.game_log == []
+
+
 def test_hook_survives_a_failing_clock(tmp_path):
-    g = lua_game(tmp_path)
+    g = Game(tmp_path)
     g.host.execute(b'DCS.getRealTime = function() error("no clock") end')
     g.host.execute(b'__cb.onSimulationFrame()')          # ne lève pas ; l'erreur est journalisée
-    assert list(g.files()) == ['releve_dcs.log'] and b'no clock' in g.files()['releve_dcs.log']
+    assert 'no clock' in g.log()
     g.host.execute(b'__cb.onSimulationFrame()')
 
 
