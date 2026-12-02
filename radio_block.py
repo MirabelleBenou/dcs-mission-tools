@@ -47,7 +47,7 @@ TABLE = r"""const RADIO_POSTES = {
   // ─── Soviétiques / Russes ─────────────────────────────────────────────
   "Mi-24P":      { 1: "R-863 (VHF/UHF)",   2: "R-828 (VHF FM)",      3: "Jadro-1I (HF)" },
   "Mi-8MT":      { 1: "R-863 (VHF/UHF)",   2: "R-828 (VHF FM)",      3: "Jadro-1A (HF)" },
-  "Ka-50_3":     { 1: "R-800L1 (VHF/UHF)", 2: "R-828 (VHF FM)" },
+  "Ka-50_3":     { 1: "R-828 (VHF FM)",    2: "ARK-22 (ADF)" },
   "MiG-29A":     { 1: "R-862 (VHF/UHF)" },
   "MiG-29S":     { 1: "R-862 (VHF/UHF)" },
   "MiG-29G":     { 1: "R-862 (VHF/UHF)" },
@@ -88,7 +88,7 @@ TABLE = r"""const RADIO_POSTES = {
     1: "AN/ARC-186 (VHF AM/FM)", 2: "AN/ARC-164 (UHF AM)",
     3: "AN/ARC-201D (VHF FM1)", 4: "AN/ARC-201D (VHF FM2)", 5: "AN/ARC-220 (HF)"
   },
-  "UH-1H":       { 1: "AN/ARC-134 (VHF AM)", 2: "AN/ARC-131 (VHF FM)", 3: "AN/ARC-51BX (UHF)" },
+  "UH-1H":       { 1: "AN/ARC-51BX (UHF)" },
   "OH58D":       { 1: "AN/ARC-164 (UHF)", 2: "AN/ARC-186 (VHF AM)", 3: "AN/ARC-201 (VHF FM1)", 4: "AN/ARC-201 (VHF FM2)" },
   // ─── Hélicoptères français — Gazelles ─────────────────────────────────
   "SA342L":      { 1: "Radio FM (VHF FM)" },

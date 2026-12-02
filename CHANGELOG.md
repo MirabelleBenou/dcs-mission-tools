@@ -9,6 +9,12 @@ Each release is a GitHub release tagged `MT-V<major>.<minor>.<patch>` (up to 2.0
 
 The version shows once, at the bottom of the home screen: a released file shows its release number (`MT-V2.1.0`); between two releases, the hosted version shows its build number — `MT-V2.1.0+3` is the third update since 2.1.0.
 
+## Unreleased
+
+**Radio and aircraft names**
+- The Comm Plan Editor now names the radios that DCS presets in the mission: the UH-1H's single preset radio is the *AN/ARC-51BX (UHF)*, and the Ka-50 III's are the *R-828 (VHF FM)* and the *ARK-22 (ADF)*.
+- The Ground Unit Swapper names the F-100D, F-14A Late, F-14A Export and F-14B(U), and shows the early F-14A as *F-14A* instead of *F-14B*.
+
 ## MT-V2.2.0 — 2026-11-23
 
 **The Squadron Ready Room family insignia**
