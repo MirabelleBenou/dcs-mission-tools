@@ -12,6 +12,10 @@ tests/fixtures/demo_mission.miz with the category `['vehicle']` and no hook:
     lxVerifyCountryStructure) and, written into a copy of the .miz, tests/deplacements.py: `analyse` (only the moved groups changed,
     at the right side and country, nothing outside mission.coalition; against the variant for the creation case) and `structure`
     (no new problem);
+  - a fourth case empties the `vehicle` category of the USSR (every vehicle group goes to the first other red country by id that has an
+    entry): the entry stays if it holds other categories, else it is removed and the keys are renumbered without a hole;
+  - a fifth case does the same on a variant in which the USSR entry holds nothing but its vehicles: the entry is removed and the keys
+    of the red entries are renumbered without a hole (it fails if the count of the other groups of an entry ignores `cats`);
   - lxBuildCampIndex with no `baseOf` hook gives every vehicle group a null base;
   - lxLuaString(s) === serializeLua(String(s)) for the name of every country of data/country_types.json and for a few awkward strings.
 Needs Python 3, lupa and Node."""
@@ -35,11 +39,21 @@ import pays_block  # noqa: E402
 LE = os.path.join(ROOT, 'modules', 'dcs_loadout_editor.html')
 DEMO = os.path.join(ROOT, 'tests', 'fixtures', 'demo_mission.miz')
 
-# (label, group, (side, country id) it leaves, side it goes to, country id it goes to, variant without the entry of the target?)
+NO_TARGET_ENTRY, NO_SOURCE_OTHERS = 'no target entry', 'no other category in the source entry'
+
+# (label, group(s), (side, country id) it leaves, side it goes to, country id it goes to, variant of the file it starts from: None,
+# NO_TARGET_ENTRY (the entry of the target is removed) or NO_SOURCE_OTHERS (the source entry keeps only its vehicles))
 MOVES = [
-    ('Armor 3 to Australia (same side, existing entry)', 'Armor 3', ('blue', 2), 'blue', 21, False),
-    ('Armor 1 to USA (change of side, existing entry with vehicles)', 'Armor 1', ('red', 68), 'blue', 2, False),
-    ('Armor 1 to Turkey (change of side, country entry creation)', 'Armor 1', ('red', 68), 'blue', 3, True),
+    ('Armor 3 to Australia (same side, existing entry)', 'Armor 3', ('blue', 2), 'blue', 21, None),
+    ('Armor 1 to USA (change of side, existing entry with vehicles)', 'Armor 1', ('red', 68), 'blue', 2, None),
+    ('Armor 1 to Turkey (change of side, country entry creation)', 'Armor 1', ('red', 68), 'blue', 3, NO_TARGET_ENTRY),
+    # every vehicle group of the USSR (groups None) to the first other red country, by id (cid None), whose entry is in the file:
+    # the `vehicle` category of the USSR empties; its entry stays if it holds other categories, else it is removed and the keys
+    # of the red entries are renumbered without a hole
+    ('All USSR vehicle groups to another red country (same side, vehicle category emptied)', None, ('red', 68), 'red', None, None),
+    # the same, on a variant in which the USSR entry holds nothing but its vehicles: the entry is then removed and the keys of the red
+    # entries renumbered without a hole (a count of the groups of the other categories that ignored `cats` would keep it, empty)
+    ('All USSR vehicle groups to another red country (the emptied USSR entry is removed)', None, ('red', 68), 'red', None, NO_SOURCE_OTHERS),
 ]
 
 AWKWARD = ['a"b', 'a\\b', 'a\nb', 'é', '', 'a\rb', 'a\x01b', 'x y', '\ud83d']
@@ -127,6 +141,39 @@ def without_entry(text, cid):
     return head + tail
 
 
+def _close_of(text, a):
+    """The index just after the `}` that closes the `{` at index `a` (strings skipped, escapes included)."""
+    depth, j = 0, a
+    while True:
+        c = text[j]
+        if c == '"':
+            j += 1
+            while text[j] != '"':
+                j += 2 if text[j] == '\\' else 1
+        elif c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        j += 1
+
+
+def without_category(text, cid, cat):
+    """The `mission` text with the category `cat` removed from the country entry of id `cid` (pydcs format: one field per line, the
+    fields of an entry at five tabs, in alphabetical order)."""
+    i = text.index('\t\t\t\t\t["id"]=%d,\n' % cid)
+    start = text.rindex('\n\t\t\t\t{\n', 0, i) + 1
+    end = _close_of(text, start + 4)
+    k = text.index('\t\t\t\t\t["%s"]=\n' % cat, start, end)
+    a = text.index('{', k)
+    j = _close_of(text, a)
+    if text[j] == ',':
+        j += 1
+    assert text[j] == '\n'
+    return text[:k] + text[j + 1:]
+
+
 def written_copy(tmp, name, mission_text):
     """A copy of the demo .miz whose `mission` entry is replaced by `mission_text`."""
     dest = os.path.join(tmp, name)
@@ -143,18 +190,27 @@ def test_le_bloc_du_deplacement_de_pays_deplace_des_vehicules_et_cree_une_entree
         countries = json.load(fh)['countries']
     names = [c['name'] for c in countries.values()]
     text = zipfile.ZipFile(DEMO).read('mission').decode('utf-8')
+    demo = deplacements.load(DEMO)
+    moves_def = []
+    for label, groups, frm, to, cid, variant in MOVES:
+        if groups is None:
+            groups = [x['name'] for loc, x in deplacements.groups(demo).values() if loc == (frm[0], frm[1], 'vehicle')]
+            assert groups, f'{label}: no vehicle group in {frm}'
+        if cid is None:
+            cid = min(c['id'] for c in demo['coalition'][to]['country'].values() if c['id'] != frm[1])
+        moves_def.append((label, [groups] if isinstance(groups, str) else list(groups), frm, to, cid, variant))
     with tempfile.TemporaryDirectory() as tmp:
         # the file each case starts from: the demo mission, or its variant without the entry of the target country
         starts = []
-        for n, (label, group, frm, to, cid, variant) in enumerate(MOVES):
+        for n, (label, groups, frm, to, cid, variant) in enumerate(moves_def):
             if variant:
-                start_text = without_entry(text, cid)
+                start_text = without_entry(text, cid) if variant == NO_TARGET_ENTRY else without_category(text, frm[1], 'helicopter')
                 start = written_copy(tmp, f'variante_{n}.miz', start_text)
             else:
                 start_text, start = text, DEMO
             starts.append((start_text, start))
-        cases = [{'text': st[0], 'moves': [{'group': g, 'toCamp': to, 'toId': cid, 'toName': countries[str(cid)]['name']}]}
-                 for st, (_, g, _, to, cid, _) in zip(starts, MOVES)]
+        cases = [{'text': st[0], 'moves': [{'group': g, 'toCamp': to, 'toId': cid, 'toName': countries[str(cid)]['name']} for g in groups]}
+                 for st, (_, groups, _, to, cid, _) in zip(starts, moves_def)]
         script = os.path.join(tmp, 'pays.js')
         with open(script, 'w', encoding='utf-8') as fh:
             fh.write(js_script())
@@ -162,24 +218,35 @@ def test_le_bloc_du_deplacement_de_pays_deplace_des_vehicules_et_cree_une_entree
                            capture_output=True)
         assert p.returncode == 0, 'Node failed: ' + p.stderr.decode('utf-8', 'replace')[:400]
         res = json.loads(p.stdout.decode('utf-8'))
-        for n, ((label, group, frm, to, cid, variant), (start_text, start), case) in enumerate(zip(MOVES, starts, res['cases'])):
+        for n, ((label, groups, frm, to, cid, variant), (start_text, start), case) in enumerate(zip(moves_def, starts, res['cases'])):
             assert case['ok'], f'{label}: {case.get("error")}'
             # the entry of the target exists in the file the case starts from, except in the creation case
-            assert case['entryExisted'] == [not variant], f'{label}: entry existed {case["entryExisted"]}'
+            assert case['entryExisted'] == [variant != NO_TARGET_ENTRY] * len(groups), f'{label}: entry existed {case["entryExisted"]}'
             out = written_copy(tmp, f'ecrit_{n}.miz', case['patched'])
-            before_struct = set(deplacements.structure(start))
+            # the index of a country entry may change (renumbering): a known problem keeps its text without it
+            unindexed = lambda msgs: {re.sub(r'country\[\d+\]', 'country[]', x) for x in msgs}
+            before_struct = unindexed(deplacements.structure(start))
             before_empty = set(deplacements.analyse(start, start)['empty_tables'])
             rep = deplacements.analyse(start, out)
-            assert len(rep['moved']) == 1, f'{label}: {rep["moved"]}'
-            _, loc_from, loc_to, keys = rep['moved'][0]
-            assert loc_from == (frm[0], frm[1], 'vehicle') and loc_to == (to, cid, 'vehicle'), f'{label}: {loc_from} -> {loc_to}'
-            assert keys == [], f'{label}: content changed {keys}'
+            assert len(rep['moved']) == len(groups), f'{label}: {rep["moved"]}'
+            for _, loc_from, loc_to, keys in rep['moved']:
+                assert loc_from == (frm[0], frm[1], 'vehicle') and loc_to == (to, cid, 'vehicle'), f'{label}: {loc_from} -> {loc_to}'
+                assert keys == [], f'{label}: content changed {keys}'
             assert not rep['changed'] and not rep['lost'] and not rep['appeared'], f'{label}: {rep}'
             assert not rep['outside'], f'{label}: change outside mission.coalition: {rep["outside"][:1]}'
             assert not set(rep['empty_tables']) - before_empty, f'{label}: empty tables {rep["empty_tables"]}'
-            new = [x for x in deplacements.structure(out) if x not in before_struct]
+            new = [x for x in deplacements.structure(out) if re.sub(r'country\[\d+\]', 'country[]', x) not in before_struct]
             assert not new, f'{label}: structure {new[:3]}'
-            if variant:
+            if len(groups) > 1:
+                # the source entry: kept if it holds other categories, else removed (the keys stay without a hole: `structure`)
+                entries = lambda path: [c for c in deplacements.load(path)['coalition'][frm[0]]['country'].values() if c['id'] == frm[1]]
+                other = [cat for cat in deplacements.CATEGORIES if cat != 'vehicle' and (entries(start)[0].get(cat) or {}).get('group')]
+                kept = entries(out)
+                assert bool(kept) == bool(other), f'{label}: source entry kept: {bool(kept)}, other categories: {other}'
+                if kept:
+                    assert not (kept[0].get('vehicle') or {}).get('group'), f'{label}: vehicle category not emptied'
+                    assert all((kept[0].get(cat) or {}).get('group') for cat in other), f'{label}: categories lost {other}'
+            if variant == NO_TARGET_ENTRY:
                 # country entry creation: id, name as the editor writes it, and the indentation of the neighbours
                 written = case['patched']
                 name = countries[str(cid)]['name']

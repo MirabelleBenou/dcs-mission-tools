@@ -10758,7 +10758,7 @@ function lxGroupsText(ind, bodies) {
   return out + lxTabs(ind) + '}';
 }
 
-// Une catégorie neuve (`plane` ou `helicopter`) et sa table `group` ; `c` : retrait de la ligne de la catégorie.
+// Une catégorie neuve (de `cats`) et sa table `group` ; `c` : retrait de la ligne de la catégorie.
 function lxCatText(c, cat, bodies) {
   return lxTabs(c) + '["' + cat + '"] = \n' + lxTabs(c) + '{\n' +
     lxTabs(c + 1) + '["group"] = \n' + lxTabs(c + 1) + lxGroupsText(c + 1, bodies) + ', -- end of ["group"]\n' +
@@ -10789,7 +10789,7 @@ function lxLuaString(s) {
   return '"' + out + '"';
 }
 
-// Ajoute à `patches` ceux des déplacements `moves` (et retire ceux qu'ils absorbent) ; remplit `wanted` pour verifyWrite.
+// Ajoute à `patches` ceux des déplacements `moves` (et retire ceux qu'ils absorbent) ; remplit `wanted` pour le contrôle d'après écriture.
 // moves : [{ gk, camp, toCamp, category, toId, toName, members, … }] (members : les enregistrements du parcours, dans l'ordre du groupe) ;
 // wanted : { country: Map, camps, entries, lists } ; opts : { cats : les catégories du module ; unitFn : la marche de lxWalkGroups ;
 // checkWalk(walk) : le contrôle de cohérence de la marche, que le module fournit (il lève une erreur) ; groupPatches(src, mv) : les patches

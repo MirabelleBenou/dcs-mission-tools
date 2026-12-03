@@ -446,10 +446,15 @@ PAYS_BLOCK_MODULES = ('modules/dcs_loadout_editor.html',)
 # Les fonctions que le bloc définit : aucune ne doit être définie, ni réaffectée, hors de ses marqueurs.
 PAYS_FUNCTIONS = tuple(re.findall(r'^function\s+(\w+)\(', build_pays_block(), re.M))
 _PAYS_NAMES = '(?:' + '|'.join(re.escape(n) for n in PAYS_FUNCTIONS) + ')'
+# Définitions interdites hors du bloc, pour chaque fonction du bloc : function <nom>, const|let|var|class <nom>, déstructuration
+# (const|let|var suivi de { ou [ dont le motif nomme la fonction), affectation (<nom> = …, window.|globalThis.|self.<nom> = …,
+# window|globalThis|self["<nom>"] = …, et les affectations composées +=, ||=, &&=, ??= …). Une lecture ou un appel reste permis.
 PAYS_DEF_RE = re.compile(
     r'\bfunction\s*\*?\s*' + _PAYS_NAMES + r'\b'
     r'|\b(?:const|let|var|class)\s+' + _PAYS_NAMES + r'\b'
-    r'|(?<![.\w-])(?:window\.|globalThis\.|self\.)?' + _PAYS_NAMES + r'\s*=(?![=>])')
+    r'|\b(?:const|let|var)\s*[{\[][^}\]]*?(?<![.\w])' + _PAYS_NAMES + r'\b'
+    r'|(?<![.\w-])' + _GLOBAL + r'?' + _PAYS_NAMES + _ASSIGN +
+    r'|(?<![.\w])' + _GLOBAL_NAME + r'\s*\[\s*[\'"`]' + _PAYS_NAMES + r'[\'"`]\s*\]' + _ASSIGN)
 
 
 def check_pays_block():
