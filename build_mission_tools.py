@@ -29,11 +29,12 @@ from messages_block import build_block as build_messages_block, BLOCK_BEGIN as M
 from mobile_block import build_block as build_mobile_block, BLOCK_BEGIN as MOBILE_BEGIN, BLOCK_END as MOBILE_END
 from brand_block import build_block as build_brand_block, BLOCK_BEGIN as BRAND_BEGIN, BLOCK_END as BRAND_END
 from parser_block import build_block as build_parser_block, BLOCK_BEGIN as PARSER_BEGIN, BLOCK_END as PARSER_END
+from pays_block import build_block as build_pays_block, BLOCK_BEGIN as PAYS_BEGIN, BLOCK_END as PAYS_END
 from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN as SHELL_ONLY_BEGIN, BLOCK_END as SHELL_ONLY_END
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.2.0'
-DEV_BUILD   = 1   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 2   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -438,6 +439,49 @@ def check_parser_block():
                   f'— build arrêté', file=sys.stderr)
             sys.exit(1)
         print(f'  [OK] Bloc du parseur identique à parser_block.py ({mod["src"]})')
+
+
+# Les modules qui portent le bloc du déplacement de pays (pays_block.py) ; le Ground Unit Swapper les rejoindra.
+PAYS_BLOCK_MODULES = ('modules/dcs_loadout_editor.html',)
+# Les fonctions que le bloc définit : aucune ne doit être définie, ni réaffectée, hors de ses marqueurs.
+PAYS_FUNCTIONS = tuple(re.findall(r'^function\s+(\w+)\(', build_pays_block(), re.M))
+_PAYS_NAMES = '(?:' + '|'.join(re.escape(n) for n in PAYS_FUNCTIONS) + ')'
+PAYS_DEF_RE = re.compile(
+    r'\bfunction\s*\*?\s*' + _PAYS_NAMES + r'\b'
+    r'|\b(?:const|let|var|class)\s+' + _PAYS_NAMES + r'\b'
+    r'|(?<![.\w-])(?:window\.|globalThis\.|self\.)?' + _PAYS_NAMES + r'\s*=(?![=>])')
+
+
+def check_pays_block():
+    """Garde d'identité : le bloc du déplacement de pays (pays_block.build_block()) doit figurer exactement une fois, tel quel, dans
+    chacun des modules de PAYS_BLOCK_MODULES, et aucune de ses fonctions ne doit être définie hors de ses marqueurs. Sinon le build
+    s'arrête avant toute écriture, en nommant le module et la ligne."""
+    block = build_pays_block()
+    for src in PAYS_BLOCK_MODULES:
+        try:
+            with open(os.path.join(SCRIPT_DIR, src), 'r', encoding='utf-8') as fh:
+                html = fh.read()
+        except OSError as exc:
+            print(f'  [ERREUR] Module illisible ({exc}) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        if html.count(block) != 1:
+            print(f'  [ERREUR] Le bloc du déplacement de pays de {src} diffère de pays_block.py '
+                  f'(attendu : une fois, à l\'identique) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        if html.count(PAYS_BEGIN) != 1 or html.count(PAYS_END) != 1:
+            print(f'  [ERREUR] Un marqueur du bloc du déplacement de pays figure plusieurs fois dans {src} '
+                  f'— build arrêté', file=sys.stderr)
+            sys.exit(1)
+        start = html.index(block)
+        outside = html[:start] + html[start + len(block):]
+        redef = PAYS_DEF_RE.search(outside)
+        if redef:
+            at = redef.start()
+            line = outside.count('\n', 0, at) + 1 + (block.count('\n') if at >= start else 0)
+            print(f'  [ERREUR] {src}, ligne {line} : « {redef.group(0).strip()} » hors des marqueurs du bloc du déplacement de pays '
+                  f'— build arrêté', file=sys.stderr)
+            sys.exit(1)
+        print(f'  [OK] Bloc du déplacement de pays identique à pays_block.py ({src})')
 
 
 def build_module_html_js(modules):
@@ -1841,6 +1885,7 @@ def main():
     check_mobile_block()
     check_brand_block()
     check_parser_block()
+    check_pays_block()
     check_shell_only_block()
 
     print('\n[2/4] Encodage modules HTML…')
