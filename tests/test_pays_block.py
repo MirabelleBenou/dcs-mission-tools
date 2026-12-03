@@ -3,15 +3,21 @@
 Takes the Loadout Editor's DCS_TOKENIZER, its parser block, its serializer and the country-move block, and runs them on
 tests/fixtures/demo_mission.miz with the category `['vehicle']` and no hook:
   - the group `Armor 3` (blue, USA) goes to Australia (same side; the country entry is already in the file, with no group);
-  - the group `Armor 1` (red, USSR) goes to a country of the blue side (change of side): see MOVES;
+  - the group `Armor 1` (red, USSR) goes to the blue side (change of side), in two cases, each on a fresh reading of the file:
+    to USA (2), whose entry exists and already holds vehicles (merge into an existing `vehicle` category), then to Turkey (3), on a
+    variant of the `mission` text made here in which the Turkey entry is removed from coalition.blue.country (its id stays in
+    mission.coalitions.blue, the keys of the entries after it are renumbered without a hole): country entry creation. The entry
+    created must carry id 3, the name written by the editor (data/country_types.json) and the indentation of its neighbours;
   - each text written is read back (retokenizeSafety), passes the block's own after-write check (lxVerifyUnitCountry,
     lxVerifyCountryStructure) and, written into a copy of the .miz, tests/deplacements.py: `analyse` (only the moved groups changed,
-    at the right side and country, nothing outside mission.coalition) and `structure` (no new problem);
+    at the right side and country, nothing outside mission.coalition; against the variant for the creation case) and `structure`
+    (no new problem);
   - lxBuildCampIndex with no `baseOf` hook gives every vehicle group a null base;
   - lxLuaString(s) === serializeLua(String(s)) for the name of every country of data/country_types.json and for a few awkward strings.
 Needs Python 3, lupa and Node."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,9 +35,11 @@ import pays_block  # noqa: E402
 LE = os.path.join(ROOT, 'modules', 'dcs_loadout_editor.html')
 DEMO = os.path.join(ROOT, 'tests', 'fixtures', 'demo_mission.miz')
 
-# (group, side the group is in, side it goes to, country id, name written for a new entry)
+# (label, group, (side, country id) it leaves, side it goes to, country id it goes to, variant without the entry of the target?)
 MOVES = [
-    ('Armor 3', 'blue', 'blue', 21, 'Australia'),
+    ('Armor 3 to Australia (same side, existing entry)', 'Armor 3', ('blue', 2), 'blue', 21, False),
+    ('Armor 1 to USA (change of side, existing entry with vehicles)', 'Armor 1', ('red', 68), 'blue', 2, False),
+    ('Armor 1 to Turkey (change of side, country entry creation)', 'Armor 1', ('red', 68), 'blue', 3, True),
 ]
 
 AWKWARD = ['a"b', 'a\\b', 'a\nb', 'é', '', 'a\rb', 'a\x01b', 'x y', '\ud83d']
@@ -75,12 +83,12 @@ function runCase(text, mvs) {
 }
 const out = { cases: [], index: null, strings: [] };
 for (const c of input.cases) {
-  try { out.cases.push(Object.assign({ ok: true }, runCase(input.text, c))); }
+  try { out.cases.push(Object.assign({ ok: true }, runCase(c.text, c.moves))); }
   catch (e) { out.cases.push({ ok: false, error: String(e && e.message || e) }); }
 }
-const idx = lxBuildCampIndex(parse(input.text), CATS);
+const idx = lxBuildCampIndex(parse(input.index), CATS);
 out.index = Array.from(idx.entries()).map(([gk, v]) => [gk, v.base]);
-out.groupsWithUnits = lxWalkGroups(parse(input.text), {}, CATS, null).reduce((s, u) => s.add(u.gk), new Set()).size;
+out.groupsWithUnits = lxWalkGroups(parse(input.index), {}, CATS, null).reduce((s, u) => s.add(u.gk), new Set()).size;
 out.strings = input.strings.map(s => [lxLuaString(s), serializeLua(String(s))]);
 process.stdout.write(JSON.stringify(out));
 '''
@@ -102,6 +110,23 @@ def js_script():
     return '\n'.join([tok, parser, apply_, ser, pays_block.build_block(), DRIVER])
 
 
+def without_entry(text, cid):
+    """The `mission` text with the country entry of id `cid` removed from coalition.blue.country (the demo mission is in the pydcs
+    format: `[n]=` then `{`, `["id"]=`, `["name"]=` and `},` at the same indentation), and the keys of the entries after it
+    renumbered without a hole. The id stays in mission.coalitions.blue."""
+    m = re.search(r'\t\t\t\t\[(\d+)\]=\n\t\t\t\t\{\n\t\t\t\t\t\["id"\]=%d,\n\t\t\t\t\t\["name"\]="[^"]*"\n\t\t\t\t\},\n' % cid, text)
+    assert m, f'entry of country {cid} not found in the demo mission'
+    n = int(m.group(1))
+    head, tail = text[:m.start()], text[m.end():]
+    k = n + 1
+    while True:
+        new, c = re.subn(r'^\t\t\t\t\[%d\]=\n(?=\t\t\t\t\{\n\t\t\t\t\t\["id"\]=)' % k, '\t\t\t\t[%d]=\n' % (k - 1), tail, count=1, flags=re.M)
+        if not c:
+            break
+        tail, k = new, k + 1
+    return head + tail
+
+
 def written_copy(tmp, name, mission_text):
     """A copy of the demo .miz whose `mission` entry is replaced by `mission_text`."""
     dest = os.path.join(tmp, name)
@@ -111,33 +136,58 @@ def written_copy(tmp, name, mission_text):
     return dest
 
 
-def test_le_bloc_du_deplacement_de_pays_deplace_des_vehicules():
+def test_le_bloc_du_deplacement_de_pays_deplace_des_vehicules_et_cree_une_entree_de_pays():
+    """Déplacement de véhicules par le bloc, dont la création d'entrée de pays (Armor 1 vers la Turquie, entrée retirée du fichier)."""
     assert shutil.which('node'), 'Node was not found'
     with open(os.path.join(ROOT, 'data', 'country_types.json'), encoding='utf-8') as fh:
-        names = [c['name'] for c in json.load(fh)['countries'].values()]
+        countries = json.load(fh)['countries']
+    names = [c['name'] for c in countries.values()]
     text = zipfile.ZipFile(DEMO).read('mission').decode('utf-8')
-    cases = [[{'group': g, 'toCamp': to, 'toId': cid, 'toName': nm}] for g, _, to, cid, nm in MOVES]
     with tempfile.TemporaryDirectory() as tmp:
+        # the file each case starts from: the demo mission, or its variant without the entry of the target country
+        starts = []
+        for n, (label, group, frm, to, cid, variant) in enumerate(MOVES):
+            if variant:
+                start_text = without_entry(text, cid)
+                start = written_copy(tmp, f'variante_{n}.miz', start_text)
+            else:
+                start_text, start = text, DEMO
+            starts.append((start_text, start))
+        cases = [{'text': st[0], 'moves': [{'group': g, 'toCamp': to, 'toId': cid, 'toName': countries[str(cid)]['name']}]}
+                 for st, (_, g, _, to, cid, _) in zip(starts, MOVES)]
         script = os.path.join(tmp, 'pays.js')
         with open(script, 'w', encoding='utf-8') as fh:
             fh.write(js_script())
-        p = subprocess.run(['node', script], input=json.dumps({'text': text, 'cases': cases, 'strings': names + AWKWARD}).encode('utf-8'),
+        p = subprocess.run(['node', script], input=json.dumps({'cases': cases, 'index': text, 'strings': names + AWKWARD}).encode('utf-8'),
                            capture_output=True)
         assert p.returncode == 0, 'Node failed: ' + p.stderr.decode('utf-8', 'replace')[:400]
         res = json.loads(p.stdout.decode('utf-8'))
-        before_struct = set(deplacements.structure(DEMO))
-        before_empty = set(deplacements.analyse(DEMO, DEMO)['empty_tables'])
-        for (group, side_from, side_to, cid, nm), case in zip(MOVES, res['cases']):
-            assert case['ok'], f'{group}: {case.get("error")}'
-            out = written_copy(tmp, group.replace(' ', '_') + '.miz', case['patched'])
-            rep = deplacements.analyse(DEMO, out)
-            assert [(m[1], m[2]) for m in rep['moved']] == [((side_from, rep['moved'][0][1][1], 'vehicle'), (side_to, cid, 'vehicle'))], f'{group}: {rep["moved"]}'
-            assert len(rep['moved']) == 1 and rep['moved'][0][3] == [], f'{group}: content changed {rep["moved"]}'
-            assert not rep['changed'] and not rep['lost'] and not rep['appeared'], f'{group}: {rep}'
-            assert not rep['outside'], f'{group}: change outside mission.coalition: {rep["outside"][:1]}'
-            assert not set(rep['empty_tables']) - before_empty, f'{group}: empty tables {rep["empty_tables"]}'
+        for n, ((label, group, frm, to, cid, variant), (start_text, start), case) in enumerate(zip(MOVES, starts, res['cases'])):
+            assert case['ok'], f'{label}: {case.get("error")}'
+            # the entry of the target exists in the file the case starts from, except in the creation case
+            assert case['entryExisted'] == [not variant], f'{label}: entry existed {case["entryExisted"]}'
+            out = written_copy(tmp, f'ecrit_{n}.miz', case['patched'])
+            before_struct = set(deplacements.structure(start))
+            before_empty = set(deplacements.analyse(start, start)['empty_tables'])
+            rep = deplacements.analyse(start, out)
+            assert len(rep['moved']) == 1, f'{label}: {rep["moved"]}'
+            _, loc_from, loc_to, keys = rep['moved'][0]
+            assert loc_from == (frm[0], frm[1], 'vehicle') and loc_to == (to, cid, 'vehicle'), f'{label}: {loc_from} -> {loc_to}'
+            assert keys == [], f'{label}: content changed {keys}'
+            assert not rep['changed'] and not rep['lost'] and not rep['appeared'], f'{label}: {rep}'
+            assert not rep['outside'], f'{label}: change outside mission.coalition: {rep["outside"][:1]}'
+            assert not set(rep['empty_tables']) - before_empty, f'{label}: empty tables {rep["empty_tables"]}'
             new = [x for x in deplacements.structure(out) if x not in before_struct]
-            assert not new, f'{group}: structure {new[:3]}'
+            assert not new, f'{label}: structure {new[:3]}'
+            if variant:
+                # country entry creation: id, name as the editor writes it, and the indentation of the neighbours
+                written = case['patched']
+                name = countries[str(cid)]['name']
+                m = re.search(r'^(\t*)\[(\d+)\] = \n\1\{\n\1\t\["id"\] = %d,\n\1\t\["name"\] = "%s",\n' % (cid, re.escape(name)), written, re.M)
+                assert m, f'{label}: no new entry with id {cid} and name {name!r}'
+                neighbour = re.search(r'^(\t*)\[\d+\]=\n\1\{\n\1\t\["id"\]=', written, re.M)
+                assert m.group(1) == neighbour.group(1), f'{label}: indentation {m.group(1)!r} instead of {neighbour.group(1)!r}'
+                assert written.count('["id"] = %d,' % cid) == 1
         # no `baseOf` hook: no base, one entry per group that has units
         assert res['index'] and all(base is None for _, base in res['index']), res['index'][:3]
         assert len(res['index']) == res['groupsWithUnits'], (len(res['index']), res['groupsWithUnits'])
