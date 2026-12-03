@@ -961,6 +961,7 @@ const I18N = {
     'country.campTargets':         'ses tâches visent : {0}',
     'country.campTriggers':        'cité par des déclencheurs : {0}',
     'country.campBy':              'par',
+    'country.dupGroups':           'identifiant d\'unité en double, pays inchangé : {0}',
     'table.col.country':           'Pays',
     'table.checkAll':              'Cocher/décocher les visibles',
     'table.col.coalition':         'Coalition',
@@ -1098,6 +1099,7 @@ const I18N = {
     'country.campTargets':         'its tasks target: {0}',
     'country.campTriggers':        'named in triggers: {0}',
     'country.campBy':              'by',
+    'country.dupGroups':           'duplicate unit id, country unchanged: {0}',
     'table.col.country':           'Country',
     'table.checkAll':              'Check/uncheck visible',
     'table.col.coalition':         'Coalition',
@@ -4025,6 +4027,8 @@ const UI_STATE = {
   entryNames:      { blue: {}, red: {}, neutrals: {} },   // le nom écrit par chaque entrée de pays du fichier, par id
   campTables:      { blue: true, red: true, neutrals: true },   // le fichier a-t-il une table `country` sous coalition.<camp> ?
   campIndex:       null,        // gk -> ses liens à son camp (lxBuildCampIndex)
+  dupIds:          new Set(),   // unitId portés par plusieurs membres du parcours (écartés compris), ou absents (pas un nombre) : le groupe qui en porte ne change pas de pays
+  dupGroups:       new Set(),   // rang (gk) des groupes dont un membre porte un id de dupIds
   filtered:        [],
   selected:        new Set(),
   sortCol:         'groupName',
@@ -4051,6 +4055,13 @@ function gusSetModel(model, ast) {
   UI_STATE.entryNames   = lxEntryNames(ast);
   UI_STATE.campTables   = lxCampTables(ast);
   UI_STATE.campIndex    = lxBuildCampIndex(ast, GUS_CATS);
+  // un unitId en double (ou absent) : le pays en attente se lit par unitId, le groupe qui le porte ne change donc pas de pays
+  const idCount = new Map();
+  for (const r of model.walk) idCount.set(r.unitId, (idCount.get(r.unitId) || 0) + 1);
+  const dupIds = new Set();
+  for (const [id, n] of idCount) if (n > 1 || typeof id !== 'number') dupIds.add(id);
+  UI_STATE.dupIds = dupIds;
+  UI_STATE.dupGroups = new Set(model.walk.filter(r => dupIds.has(r.unitId)).map(r => r.gk));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -4110,6 +4121,7 @@ function gusCountryGroups(units, replace) {
 // Donne (id) ou rend (null) le pays du fichier à chaque unité du modèle du groupe `gk` ; rend les unitId dont la modification a changé.
 function gusSetGroupCountry(gk, id) {
   const changed = [];
+  if (id !== null && UI_STATE.dupGroups.has(gk)) return changed;   // identifiant d'unité en double : le groupe ne change pas de pays
   for (const m of UI_STATE.groupUnits.get(gk) || []) {
     const ed = UI_STATE.edits.get(m.unitId) || {};
     const before = ed.newCountry;
@@ -4145,6 +4157,7 @@ function gusCountryPlan(checked, toId) {
 // Import d'un pays pour l'unité `unit` : le groupe entier le reçoit s'il serait proposé et non grisé pour ce groupe seul (comme dans la barre,
 // sans « Remplacer … par … »). Vrai si le pays est donné (ou déjà celui du groupe), faux s'il est refusé.
 function gusImportCountry(unit, id) {
+  if (UI_STATE.dupGroups.has(unit.gk)) return false;   // identifiant d'unité en double : le pays de l'entrée est ignoré
   const members = UI_STATE.groupUnits.get(unit.gk) || [unit];
   if (id === gusCurId(members[0])) return true;
   let found = null;
@@ -4899,7 +4912,13 @@ function gusBulkChecked() {
 let gusBulkCountryHtml = null;
 function renderBulkCountry() {
   const sel = document.getElementById('bulk-country'), note = document.getElementById('bulk-note');
-  const checked = gusBulkChecked();
+  const allChecked = gusBulkChecked();
+  // les unités des groupes à identifiant en double sont écartées du changement de pays : tout se calcule sur les autres
+  const checked = allChecked.filter(u => !UI_STATE.dupGroups.has(u.gk));
+  // (un unitId en double coche les lignes de ses deux groupes : les deux sont nommés)
+  const dupSet = new Set();
+  if (UI_STATE.dupGroups.size) for (const u of UI_STATE.model.units) if (UI_STATE.selected.has(u.unitId) && UI_STATE.dupGroups.has(u.gk)) dupSet.add(u.gk);
+  const dupGks = [...dupSet];
   const camps = new Set(checked.map(gusCurCamp));
   const state = checked.length === 0 ? 'none' : camps.size > 1 ? 'mixed' : 'ok';
   const groups = state === 'ok' ? gusCountryGroups(checked, gusBulkReplace()) : [];
@@ -4929,7 +4948,7 @@ function renderBulkCountry() {
     else {
       const plan = gusCountryPlan(checked, chosen);
       text = t('country.note').replace('{g}', tn('country.groups', plan.groups.length)).replace('{n}', tn('country.units', plan.nUnits)).split('{to}').join(plan.toName);
-      if (plan.leaving.length) text += tn('country.toCamp.' + plan.toCamp, plan.leaving.length);
+      if (plan.leaving.length) text += tn('country.toCamp.' + plan.toCamp, plan.nUnits);
       text += '. ' + t('country.hint');
       // les liens au camp des groupes qui le quittent : une ligne par sorte, sans rien bloquer
       const kinds = [['targetedBy', 'country.campTargeted', (nm, l) => nm + ' (' + t('country.campBy') + ' ' + l.join(', ') + ')'],
@@ -4946,6 +4965,10 @@ function renderBulkCountry() {
         if (items.length) links += '<div class="camp-warn">' + escHtml(t(tk).split('{0}').join(items.join(', '))) + '</div>';
       }
     }
+  }
+  if (dupGks.length) {
+    const names = dupGks.map(gk => { const m0 = (UI_STATE.groupMembers.get(gk) || [])[0]; return m0 && m0.groupName ? m0.groupName : '#' + (m0 ? m0.groupId : gk); });
+    links += '<div class="camp-warn">' + escHtml(t('country.dupGroups').split('{0}').join(names.join(', '))) + '</div>';
   }
   note.className = state === 'mixed' ? 'warn' : '';
   note.innerHTML = escHtml(text) + links;
@@ -5033,7 +5056,7 @@ document.getElementById('btn-bulk-apply').addEventListener('click', () => {
   // le pays choisi : encore proposé et non grisé pour les unités cochées, avec les types qu'auront les groupes
   let toCountry = document.getElementById('bulk-country').value === '' ? null : Number(document.getElementById('bulk-country').value);
   if (toCountry !== null) {
-    const checked = gusBulkChecked();
+    const checked = gusBulkChecked().filter(u => !UI_STATE.dupGroups.has(u.gk));
     const groups = checked.length ? gusCountryGroups(checked, { from: fromType, to: toType }) : [];
     const ok = groups.some(g => g.opts.some(o => o.id === toCountry && o.reason === null));
     if (!ok) toCountry = null;
@@ -5077,7 +5100,7 @@ document.getElementById('btn-bulk-apply').addEventListener('click', () => {
     const gks = [];
     for (const unitId of UI_STATE.selected) {
       const unit = UI_STATE.unitsById.get(unitId);
-      if (unit && gks.indexOf(unit.gk) < 0) gks.push(unit.gk);
+      if (unit && !UI_STATE.dupGroups.has(unit.gk) && gks.indexOf(unit.gk) < 0) gks.push(unit.gk);
     }
     for (const gk of gks) for (const id of gusSetGroupCountry(gk, toCountry)) applied.add(id);
   }

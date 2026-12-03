@@ -2,18 +2,24 @@
 """gus_pays.py <repo> <mission.miz> <label> <out_dir>
 
 Ground Unit Swapper, the Country field of the bulk edit bar, through the bar, in a headless Chromium (the tool is opened through the shell,
-dist/dcs_mission_tools.html, by its tile: rebuild dist/ first). Four cases, each returned as a case:
+dist/dcs_mission_tools.html, by its tile: rebuild dist/ first). Five cases, each returned as a case:
   (a) a vehicle group of the blue side (the first of Armor 3 / Armor US, else the first blue group that can go somewhere) goes to Australia when
       its side offers and allows it, else to the first country that it does: every unit of the group is checked, the country is picked in the list, Apply to selection, Save;
+      the whole note of the bar is compared, in French and in English;
   (b) a vehicle group of another side (Armor 1 / Armor RU, ...) changes side, to Georgia when it is allowed, else the first allowed country of
-      the other sides, with a change of type of one of its units made in the same save;
+      the other sides, with a change of type of one of its units made in the same save (on a fixture the case never skips: when no country of
+      another side allows the group with one unit changed, every unit of the group gets the same new type); the whole note is compared;
   (c) on a variant of the mission made here, where the last unit of that group is a Client slot: one unit of the group is checked, the whole group
-      goes, the Client slot included, and the note counts all the members of the group, the Client slot among them;
+      goes, the Client slot included, and the whole note counts all the members of the group, the Client slot among them;
   (d) the changes exported as JSON (format version 2) and imported on the file reloaded give the same pending countries; a version 1 file
-      imports as before; a country that the group could not have is ignored, counted among the ignored entries, and the rest of its entry applies.
+      imports as before; a country that the group could not have is ignored, counted among the ignored entries, and the rest of its entry applies;
+  (e) on a variant made here where the first unit of the group of (a) takes the unit id of the first unit of the group of (b): a group with a
+      duplicate unit id never changes country: its checked units leave the country change (field disabled and a note that names the groups, or the
+      field and the note of the other checked group), and a country given for it in a JSON file is ignored and counted. Nothing is saved.
 Each .miz written is checked: it passes retokenizeSafety, deplacements.analyse says that only the moved groups changed (at the right side and
 country, the changed type being the only content that differs) and nothing else, and deplacements.structure shows no new problem.
-A mission with no vehicle group that can go somewhere (a mission given on the command line) is [SKIP].
+On demo_mission.miz the cases (b) and (c) need Georgia and the case (a) Australia to be allowed ([FAIL] otherwise); on another mission the first
+allowed country does. A mission with no vehicle group that can go somewhere (a mission given on the command line) is [SKIP]; a fixture is never.
 Needs: pip install playwright lupa."""
 import json
 import os
@@ -40,6 +46,14 @@ class Skip(Exception):
     pass
 
 
+class Fail(Exception):
+    pass
+
+
+def is_demo(miz):
+    return Path(miz).name == 'demo_mission.miz'
+
+
 def bar_trigger(page):
     """The themed button that stands for the Country field of the bar."""
     return page.locator('#bulk-country').locator('xpath=preceding-sibling::button[1]')
@@ -61,16 +75,18 @@ def open_gus(browser, repo, miz, errors):
 
 def check_group(page, group, only_first=False):
     for u in group['units'][:1] if only_first else group['units']:
-        page.locator(f'.row-chk[data-unit-id="{u["unitId"]}"]').check()
+        page.locator(f'.row-chk[data-unit-id="{u["unitId"]}"]').first.check()
     page.wait_for_timeout(300)
 
 
-def pick_country(page, want, prefer=None):
+def pick_country(page, want, prefer=None, require=False):
     """Picks an enabled country of the sides `want` ('same': the group's side, 'other': the others): the one called `prefer` when it is there
-    and enabled, else the first. Returns (side, option), or None."""
+    and enabled, else the first (`require`: only that one). Returns (side, option), or None."""
     menu = menu_by_side(page)
     groups = menu[:1] if want == 'same' else menu[1:]
     enabled = [(side, o) for side, opts in groups for o in opts if not o['disabled']]
+    if require:
+        enabled = [x for x in enabled if x[1]['text'] == prefer]
     if not enabled:
         return None
     side, o = next((x for x in enabled if x[1]['text'] == prefer), enabled[0])
@@ -88,6 +104,37 @@ def find_groups(page, want_first, want_other):
     a = next((by_name[n] for n in want_first if n in by_name), None)
     b = next((by_name[n] for n in want_other if n in by_name), None)
     return groups, a, b
+
+
+def compose_note(page, to_name, n_groups, n_units, to_side=None):
+    """The note of the bar for `n_groups` groups and `n_units` units going to `to_name`, composed by the page's own t() and tn() from the keys of the
+    note (to_side: the side that the groups move to, None when they stay in their side)."""
+    return page.evaluate("""([to, g, n, camp]) => {
+        let s = t('country.note').replace('{g}', tn('country.groups', g)).replace('{n}', tn('country.units', n)).split('{to}').join(to);
+        if (camp) s += tn('country.toCamp.' + camp, n);
+        return s + '. ' + t('country.hint');
+    }""", [to_name, n_groups, n_units, to_side])
+
+
+NOTE = "()=>document.getElementById('bulk-note').textContent"
+
+
+def check_note(page, to_name, n_groups, n_units, to_side, bad, extra=''):
+    """Compares the whole note of the bar with the composed one (plus `extra`, a function of the page that gives the lines that follow it), in
+    French, then in English (language switched by setLang, the note read again); the language goes back to French."""
+    try:
+        for lang in ('fr', 'en'):
+            page.evaluate("l=>setLang(l)", lang)
+            page.wait_for_timeout(300)
+            want = compose_note(page, to_name, n_groups, n_units, to_side) + (extra(page) if extra else '')
+            got = page.evaluate(NOTE)
+            if got != want:
+                bad.append(f'note ({lang}) {got!r} instead of {want!r}')
+            if lang == 'en' and 'group' not in got:
+                bad.append(f'note in English reads {got!r}')
+    finally:
+        page.evaluate("()=>setLang('fr')")
+        page.wait_for_timeout(300)
 
 
 def save(page, path):
@@ -149,20 +196,19 @@ def case_a(browser, repo, miz, out, label):
         if a is None:
             raise Skip('no ground unit')
         check_group(page, a)
-        picked = pick_country(page, 'same', 'Australia')
+        picked = pick_country(page, 'same', 'Australia', require=is_demo(miz))
         if picked is None:
+            if is_demo(miz):
+                raise Fail(f"Australia is not allowed for {a['name']}")
             raise Skip(f"no enabled country in the side of {a['name']}")
         side, opt = picked
-        note = page.evaluate("()=>document.getElementById('bulk-note').textContent")
-        want_note = f"→ {opt['text']} : 1 groupe, {len(a['units'])} unité{'s' if len(a['units']) > 1 else ''}."
+        bad = []
+        check_note(page, opt['text'], 1, len(a['units']), None, bad)
         page.click('#btn-bulk-apply')
         page.wait_for_timeout(500)
         edits = page.evaluate(EDITS)
         path = os.path.join(out, f'{label}_gus_country_a.miz')
         toast = save(page, path)
-        bad = []
-        if not note.startswith(want_note):
-            bad.append(f'note {note[:80]!r} does not start with {want_note!r}')
         if sorted(k for k, v in edits) != sorted(u['unitId'] for u in a['units']) or any(v != {'newCountry': int(opt['value'])} for k, v in edits):
             bad.append(f'pending changes {edits[:2]}')
         if 'success' not in toast.split(' | ')[0]:
@@ -195,51 +241,85 @@ def other_group(page):
     return b
 
 
-def case_b(browser, repo, miz, out, label):
+def set_type(page, unit_id, type_name):
+    """Gives a unit the type `type_name`, by its cell of the table. Returns the pending type."""
+    page.locator(f'.combobox-cell[data-unit-id="{unit_id}"]').click()
+    page.wait_for_timeout(200)
+    page.locator('#shared-combobox-popup li.combobox-item[data-value="%s"]' % type_name.replace('\\', '\\\\').replace('"', '\\"')).first.click()
+    page.wait_for_timeout(300)
+    return page.evaluate("id=>(UI_STATE.edits.get(id)||{}).newType", unit_id)
+
+
+def undo_types(page, group):
+    """Takes back the pending types of a group and unchecks its units."""
+    for u in group['units']:
+        btn = page.locator(f'.btn-undo-type[data-unit-id="{u["unitId"]}"]')
+        if btn.count() and btn.first.is_visible():
+            btn.first.click()
+            page.wait_for_timeout(100)
+        page.locator(f'.row-chk[data-unit-id="{u["unitId"]}"]').first.uncheck()
+    page.wait_for_timeout(200)
+
+
+def case_b(browser, repo, miz, out, label, fixture=False):
     errors = []
     ctx, page = open_gus(browser, repo, miz, errors)
     try:
         b = other_group(page)
         unit = b['units'][0]
-        picked = new_type = None
-        for depth in range(2, 12):   # a type that leaves a country of another side to go to (the first one tried that does)
+        demo = is_demo(miz)
+        picked = None
+        changed = {}   # unitId -> the type that the case gives it
+        for depth in range(2, 12):   # a type of one unit that leaves a country of another side to go to (the first one tried that does)
             new_type = change_type(page, unit['unitId'], depth)
             if new_type and new_type != unit['type']:
                 check_group(page, b)
-                picked = pick_country(page, 'other', 'Georgia')
+                picked = pick_country(page, 'other', 'Georgia', require=demo)
                 if picked is not None:
+                    changed = {unit['unitId']: new_type}
                     break
             elif not new_type:
                 continue
-            page.locator(f'.btn-undo-type[data-unit-id="{unit["unitId"]}"]').click()
-            page.wait_for_timeout(200)
-            page.locator(f'.row-chk[data-unit-id="{unit["unitId"]}"]').uncheck()
-            for other in b['units'][1:]:
-                page.locator(f'.row-chk[data-unit-id="{other["unitId"]}"]').uncheck()
-            page.wait_for_timeout(200)
+            undo_types(page, b)
+        if picked is None and fixture:
+            # a fixture never skips: the same new type for every unit of the group, taken among those that the cell offers
+            for new_type in page.evaluate("()=>Array.from(UI_STATE.model.indices.types.keys())"):
+                if new_type == unit['type']:
+                    continue
+                for u in b['units']:
+                    set_type(page, u['unitId'], new_type)
+                check_group(page, b)
+                picked = pick_country(page, 'other', 'Georgia', require=demo)
+                if picked is not None:
+                    changed = {u['unitId']: new_type for u in b['units']}
+                    break
+                undo_types(page, b)
         if picked is None:
-            raise Skip(f"no enabled country in another side for {b['name']}, whatever the type given to its first unit")
+            what = f"no enabled country in another side for {b['name']}, whatever the type given to its first unit"
+            if fixture:
+                raise Fail((f'Georgia is not allowed for {b["name"]}' if demo else what) + ' (nor with the same type given to every unit)')
+            raise Skip(what)
         side, opt = picked
+        bad = []
+        check_note(page, opt['text'], 1, len(b['units']), side, bad)
         page.click('#btn-bulk-apply')
         page.wait_for_timeout(500)
         path = os.path.join(out, f'{label}_gus_country_b.miz')
         toast = save(page, path)
-        bad = []
         if side == b['coalition']:
             bad.append(f'the country is in the same side {side}')
         if 'success' not in toast.split(' | ')[0]:
             bad.append('no success toast: ' + toast[:100])
         bad += check_written(page, miz, path, {b['groupId']: (side, int(opt['value']))}, allowed_keys=('type',))
-        u = unit_in(path, unit['unitId'])
-        if not u or u.get('type') != new_type:
-            bad.append(f"type of {unit['name']}: {u and u.get('type')!r} instead of {new_type!r}")
-        for other in b['units'][1:]:
-            o = unit_in(path, other['unitId'])
-            if not o or o.get('type') != other['type']:
-                bad.append(f"type of {other['name']} changed")
+        for u in b['units']:
+            w = unit_in(path, u['unitId'])
+            want = changed.get(u['unitId'], u['type'])
+            if not w or w.get('type') != want:
+                bad.append(f"type of {u['name']}: {w and w.get('type')!r} instead of {want!r}")
         if errors:
             bad.append('page errors: ' + str(errors[:2]))
-        return ('FAIL', '; '.join(bad[:4])) if bad else ('OK', f"{b['name']} -> {side} / {opt['text']} ({opt['value']}), {unit['name']} {unit['type']} -> {new_type}")
+        how = f"{unit['name']} {unit['type']} -> {changed[unit['unitId']]}" if len(changed) == 1 else f"every unit {unit['type']} -> {changed[unit['unitId']]}"
+        return ('FAIL', '; '.join(bad[:4])) if bad else ('OK', f"{b['name']} -> {side} / {opt['text']} ({opt['value']}), {how}")
     finally:
         ctx.close()
 
@@ -273,21 +353,20 @@ def case_c(browser, repo, miz, out, label):
         excluded = page.evaluate("()=>UI_STATE.model.excludedCount")
         members = page.evaluate("gk=>UI_STATE.groupMembers.get(gk).length", page.evaluate("id=>UI_STATE.unitsById.get(id).gk", b['units'][0]['unitId']))
         check_group(page, b, only_first=True)
-        picked = pick_country(page, 'other', 'Georgia')
+        picked = pick_country(page, 'other', 'Georgia', require=is_demo(miz))
         if picked is None:
+            if is_demo(miz):
+                raise Fail(f"Georgia is not allowed for {b['name']}")
             raise Skip(f"no enabled country in another side for {b['name']}")
         side, opt = picked
-        note = page.evaluate("()=>document.getElementById('bulk-note').textContent")
-        want_note = f"→ {opt['text']} : 1 groupe, {len(b['units'])} unités"
+        bad = []
+        check_note(page, opt['text'], 1, len(b['units']), side, bad)
         page.click('#btn-bulk-apply')
         page.wait_for_timeout(500)
         path = os.path.join(out, f'{label}_gus_country_c.miz')
         toast = save(page, path)
-        bad = []
         if excluded != 1 or members != len(b['units']):
             bad.append(f'the variant has {excluded} excluded unit(s) and {members} member(s) in the group of {len(b["units"])}')
-        if not note.startswith(want_note):
-            bad.append(f'note {note[:80]!r} does not start with {want_note!r}')
         if 'success' not in toast.split(' | ')[0]:
             bad.append('no success toast: ' + toast[:100])
         bad += check_written(page, variant, path, {b['groupId']: (side, int(opt['value']))})
@@ -411,25 +490,149 @@ def case_d(browser, repo, miz, out, label):
         ctx.close()
 
 
+def make_dup_variant(miz, id_from, id_to, out_path):
+    """A copy of the mission where the unit `id_from` carries the unit id `id_to` (which another unit already carries)."""
+    text = zipfile.ZipFile(miz).read('mission').decode('utf-8')
+    new, n = re.subn(r'(\["unitId"\]=)%d(,)' % id_from, r'\g<1>%d\2' % id_to, text)
+    if n != 1 or len(re.findall(r'\["unitId"\]=%d,' % id_to, text)) != 1:
+        raise Skip(f'the unit ids {id_from} and {id_to} were not found once each in the mission text')
+    with zipfile.ZipFile(miz) as zin, zipfile.ZipFile(out_path, 'w', zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            zout.writestr(item.filename, new.encode('utf-8') if item.filename == 'mission' else zin.read(item.filename))
+
+
+def dup_line(page, names):
+    """The line of the note that names the groups left out of the country change, composed by the page's t()."""
+    return page.evaluate("n=>t('country.dupGroups').split('{0}').join(n.join(', '))", names)
+
+
+def case_e(browser, repo, miz, out, label):
+    errors = []
+    ctx, page = open_gus(browser, repo, miz, errors)
+    try:
+        groups, a, _ = find_groups(page, FIRST_CHOICES, OTHER_CHOICES)
+        if a is None:
+            a = next((g for g in groups if g['coalition'] == 'blue'), groups[0] if groups else None)
+        if a is None:
+            raise Skip('no ground unit')
+        b = other_group(page)
+        if b['name'] == a['name']:
+            raise Skip('a single ground unit group')
+    finally:
+        ctx.close()
+    shared = b['units'][0]['unitId']   # the id that the first unit of the group of (a) takes
+    variant = os.path.join(out, f'{label}_gus_dup_variant.miz')
+    make_dup_variant(miz, a['units'][0]['unitId'], shared, variant)
+    ctx, page = open_gus(browser, repo, variant, errors)
+    ctx2 = None
+    try:
+        bad = []
+        st = page.evaluate("()=>({dup:Array.from(UI_STATE.dupIds), gks:Array.from(UI_STATE.dupGroups).length})")
+        if st['dup'] != [shared] or st['gks'] != 2:
+            bad.append(f'dupIds {st} instead of [{shared}] and 2 groups')
+        by_name = {g['name']: g for g in page.evaluate(GROUPS)}
+        a, b = by_name[a['name']], by_name[b['name']]   # the groups as the variant reads them
+        names = [g['name'] for g in page.evaluate(GROUPS) if g['name'] in (a['name'], b['name'])]   # the two groups, in model order: both rows of the shared id read checked
+        line = dup_line(page, names)
+        field_off = "()=>document.getElementById('bulk-country').disabled"
+        warns = "()=>document.querySelectorAll('#bulk-note .camp-warn').length"
+        # (1) the group of (a) alone checked: field disabled, the note is the one line that names the groups left out
+        check_group(page, a)
+        note1 = page.evaluate(NOTE)
+        if not page.evaluate(field_off):
+            bad.append('(1) the country field is enabled')
+        if note1 != line or page.evaluate(warns) != 1:
+            bad.append(f'(1) note {note1!r} instead of the line {line!r}')
+        if not page.evaluate("()=>document.getElementById('btn-bulk-apply').disabled"):
+            bad.append('(1) Apply is enabled')
+        # (2) another group of the same side, with no duplicate, checked too: the field works, the note counts the other group only
+        cands = [g for g in by_name.values() if g['coalition'] == a['coalition'] and g['name'] not in (a['name'], b['name'])]
+        note2 = '(2) not played: no other group in the side'
+        hint = page.evaluate("()=>t('country.hint')")
+        for c in cands:   # the first one that has a country to go to in its side, else the first one (the field and the hint only)
+            check_group(page, c)
+            picked = pick_country(page, 'same', 'Australia')
+            if picked is not None or c is cands[-1]:
+                break
+            for u in c['units']:
+                page.locator(f'.row-chk[data-unit-id="{u["unitId"]}"]').first.uncheck()
+            page.wait_for_timeout(200)
+        if cands:
+            if page.evaluate(field_off):
+                bad.append('(2) the country field is disabled')
+            if picked is not None:
+                side, opt = picked
+                check_note(page, opt['text'], 1, len(c['units']), None, bad, extra=lambda pg: dup_line(pg, names))
+                page.click('#btn-bulk-apply')
+                page.wait_for_timeout(400)
+                edits = page.evaluate(EDITS)
+                if sorted(k for k, v in edits) != sorted(u['unitId'] for u in c['units']) or any(v != {'newCountry': int(opt['value'])} for k, v in edits):
+                    bad.append(f'(2) pending changes {edits[:3]}')
+                note2 = f"(2) {c['name']} counted alone ({opt['text']})"
+            else:
+                got = page.evaluate(NOTE)
+                if got != hint + line:
+                    bad.append(f'(2) note {got!r} instead of {hint + line!r}')
+                note2 = f"(2) {c['name']} checked, no country to pick; field enabled, note = hint + line"
+        # (3) a JSON file that gives a permitted country to the group of (a): ignored and counted, the skill of the entry applies
+        ctx2, page2 = open_gus(browser, repo, variant, errors)
+        a2 = a['units'][1] if len(a['units']) > 1 else a['units'][0]
+        allowed = page2.evaluate("""id=>{const u=UI_STATE.unitsById.get(id);
+            for (const g of gusCountryGroups(UI_STATE.groupUnits.get(u.gk), null)) for (const o of g.opts) if (o.reason === null) return o.id;
+            return null}""", a2['unitId'])
+        if allowed is None:
+            bad.append('(3) no country is permitted for the group of (a) alone')
+        else:
+            v2 = {'format': 'dcs-ground-unit-swapper-edits', 'version': 2, 'mizFilename': Path(variant).name,
+                  'edits': [{'unitId': a2['unitId'], 'name': a2['name'], 'groupName': a['name'], 'newSkill': 'Excellent', 'newCountry': allowed},
+                            {'unitId': shared, 'name': a['units'][0]['name'], 'groupName': a['name'], 'newCountry': allowed}]}
+            jpath = os.path.join(out, f'{label}_gus_edits_dup.json')
+            json.dump(v2, open(jpath, 'w', encoding='utf-8'))
+            toast = import_json(page2, jpath)
+            got = page2.evaluate(EDITS)
+            if got != [[a2['unitId'], {'newSkill': 'Excellent'}]]:
+                bad.append(f'(3) pending changes {got}')
+            if not re.search(r'2 ignor', toast):
+                bad.append('(3) not counted as ignored: ' + toast[:100])
+            if page2.evaluate("()=>document.querySelectorAll('.country-cell.changed, .btn-undo-country.visible').length") != 0:
+                bad.append('(3) the table shows a pending country')
+        ctx2.close()
+        ctx2 = None
+        if errors:
+            bad.append('page errors: ' + str(errors[:2]))
+        return ('FAIL', '; '.join(bad[:4])) if bad else ('OK', f"{a['name']} and {b['name']} share the unit id {shared}: (1) field disabled, note names {names}; {note2}; (3) a country in a JSON file is ignored and counted")
+    finally:
+        if ctx2 is not None:
+            ctx2.close()
+        ctx.close()
+
+
 def menu_by_side_after_check(page, group):
     check_group(page, group)
     return menu_by_side(page)
 
 
-def country_cases(browser, repo, miz, out, label):
-    """The cases of one mission: [(name, status, detail)]."""
-    def safe(fn):
+def country_cases(browser, repo, miz, out, label, fixture=None):
+    """The cases of one mission: [(name, status, detail)]. `fixture`: the mission is one of tests/fixtures/ (found out from its path when None):
+    its case (b) never skips."""
+    if fixture is None:
+        fixture = Path(miz).resolve().parent == Path(__file__).resolve().parent / 'fixtures'
+
+    def safe(fn, *args):
         try:
-            return fn(browser, repo, miz, out, label)
+            return fn(browser, repo, miz, out, label, *args)
         except Skip as e:
             return 'SKIP', str(e)
+        except Fail as e:
+            return 'FAIL', str(e)
         except ar.LoadRefused as e:   # a refused mission is a failed case, not a bench that cannot run
             return 'FAIL', str(e)
     return [
         ('Ground Unit Swapper / country change within the side (bar, Save)', *safe(case_a)),
-        ('Ground Unit Swapper / country change to another side with a change of type in the same Save', *safe(case_b)),
+        ('Ground Unit Swapper / country change to another side with a change of type in the same Save', *safe(case_b, fixture)),
         ('Ground Unit Swapper / a group with a Client slot moves whole', *safe(case_c)),
         ('Ground Unit Swapper / JSON version 2 exported and imported, version 1 as before', *safe(case_d)),
+        ('Ground Unit Swapper / a group with a duplicate unit id does not change country', *safe(case_e)),
     ]
 
 

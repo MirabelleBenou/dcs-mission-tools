@@ -123,7 +123,8 @@ def js_pures():
 
 
 def expected_options(types, current, ids, entry_names, has_table, veh, ctypes):
-    """The country list of one side, computed here from the data files and from what the mission file says (rule 5 of the lot)."""
+    """The country list of one side, computed here from the data files and from what the mission file says (the ids of the side from
+    mission.coalitions, the file's entry name over the table's, sorted by lower-case name then id, reasons current > noCamp > noType)."""
     known = set(veh['types'])
     out, seen = [], set()
     for cid in ids:
