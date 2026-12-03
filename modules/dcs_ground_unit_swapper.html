@@ -341,6 +341,11 @@
     }
     .btn-bulk-apply:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 82%, white); }
     .btn-bulk-apply:disabled { background: var(--surface-3); color: var(--text-dim); cursor: default; }
+    /* La note sous la barre (pays) : sur toute la largeur, vide quand il n'y a rien à dire */
+    #bulk-note { flex: 1 0 100%; min-width: 0; font-size: 11px; line-height: 1.4; color: var(--text-dim); overflow-wrap: anywhere; }
+    #bulk-note:empty { display: none; }
+    #bulk-note.warn, #bulk-note .camp-warn { color: var(--warning, #d9a441); }
+    #bulk-note .camp-warn { margin-top: 2px; }
 
     /* ── Action bar ──────────────────────────────────────────────────────── */
     /* ── Table info bar (compteur + toggle) ──────────────────────────────── */
@@ -604,6 +609,9 @@
       max-width: 200px;
     }
     .combobox-cell.changed { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+    /* Cellule Pays : le pays en vigueur ; en attente, une valeur modifiée (bordure, fond et texte à l'accent) avec son ↺ */
+    .country-cell { display: inline-block; padding: 1px 0; border: 1px solid transparent; border-radius: 3px; overflow-wrap: anywhere; }
+    .country-cell.changed { padding: 1px 6px; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
     .combobox-cell-value { flex: 1; margin-right: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .combobox-cell-value.placeholder { color: var(--text-dim); }
 
@@ -615,8 +623,8 @@
     /* ── Écran étroit : sous 860 px, Coalition et Famille (en-têtes et cellules) sont masquées — les filtres les donnent —
        et le groupe, l'unité et le type actuel passent à la ligne au lieu d'être coupés ─────────────────────────────── */
     @media (max-width: 860px) {
-      #units-table th:nth-child(2), #units-table th:nth-child(3),
-      #units-table td:nth-child(2), #units-table td:nth-child(3) { display: none; }
+      #units-table th:nth-child(2), #units-table th:nth-child(4),
+      #units-table td:nth-child(2), #units-table td:nth-child(4) { display: none; }
       #units-table td.readonly { min-width: 70px; white-space: normal; overflow-wrap: anywhere; }
       .td-type { min-width: 100px; max-width: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
     }
@@ -809,7 +817,12 @@
       <option value="High">High</option>
       <option value="Excellent">Excellent</option>
     </select>
+    <span class="bulk-label" data-i18n="bulk.country">· Pays =</span>
+    <select id="bulk-country" disabled>
+      <option value="" data-i18n="country.keep">— inchangé —</option>
+    </select>
     <button class="btn-bulk-apply" id="btn-bulk-apply" disabled>Appliquer à la sélection (0)</button>
+    <div id="bulk-note" aria-live="polite"></div>
   </div>
 
   <!-- Action bar -->
@@ -831,6 +844,7 @@
         <tr>
           <th class="th-chk"><input type="checkbox" id="chk-all" title="Cocher/décocher les visibles" data-i18n-title="table.checkAll"></th>
           <th class="sortable" data-col="coalition" data-i18n="table.col.coalition">Coalition</th>
+          <th class="sortable" data-col="country" data-i18n="table.col.country">Pays</th>
           <th class="sortable" data-col="family" data-i18n="table.col.family">Famille</th>
           <th class="sortable" data-col="groupName" data-i18n="table.col.group">Groupe</th>
           <th class="sortable" data-col="name" data-i18n="table.col.unit">Unité</th>
@@ -921,6 +935,33 @@ const I18N = {
     'bulk.skill':                  '· Skill =',
     'bulk.skill.unchanged':        '— (inchangé)',
     'bulk.apply':                  'Appliquer à la sélection ({n})',
+    'bulk.country':                '· Pays =',
+    'bulk.country.list':           'Pays',
+    'country.keep':                '— inchangé —',
+    'country.current':             'pays actuel',
+    'country.noType':              'n\'a pas ce type',
+    'country.noCamp':              'camp absent du fichier',
+    'country.camp.blue':           'Camp bleu',
+    'country.camp.red':            'Camp rouge',
+    'country.camp.neutrals':       'Neutres',
+    'country.hint':                'Tout le groupe change de pays, et de camp si le pays est dans un autre camp.',
+    'country.mixed':               'Unités cochées de camps différents : cochez-en d\'un seul camp pour changer leur pays.',
+    'country.note':                '→ {to} : {g}, {n}',
+    'country.groups.one':          '{n} groupe',
+    'country.groups.other':        '{n} groupes',
+    'country.units.one':           '{n} unité',
+    'country.units.other':         '{n} unités',
+    'country.toCamp.blue.one':     ' — elle passe au camp bleu',
+    'country.toCamp.blue.other':   ' — elles passent au camp bleu',
+    'country.toCamp.red.one':      ' — elle passe au camp rouge',
+    'country.toCamp.red.other':    ' — elles passent au camp rouge',
+    'country.toCamp.neutrals.one': ' — elle passe aux neutres',
+    'country.toCamp.neutrals.other': ' — elles passent aux neutres',
+    'country.campTargeted':        'visé par des tâches : {0}',
+    'country.campTargets':         'ses tâches visent : {0}',
+    'country.campTriggers':        'cité par des déclencheurs : {0}',
+    'country.campBy':              'par',
+    'table.col.country':           'Pays',
     'table.checkAll':              'Cocher/décocher les visibles',
     'table.col.coalition':         'Coalition',
     'table.col.family':            'Famille',
@@ -1031,6 +1072,33 @@ const I18N = {
     'bulk.skill':                  '· Skill =',
     'bulk.skill.unchanged':        '— (unchanged)',
     'bulk.apply':                  'Apply to selection ({n})',
+    'bulk.country':                '· Country =',
+    'bulk.country.list':           'Country',
+    'country.keep':                '— unchanged —',
+    'country.current':             'current country',
+    'country.noType':              'does not have this type',
+    'country.noCamp':              'side not in this file',
+    'country.camp.blue':           'Blue side',
+    'country.camp.red':            'Red side',
+    'country.camp.neutrals':       'Neutrals',
+    'country.hint':                'The whole group changes country, and side if the country belongs to another side.',
+    'country.mixed':               'Checked units from different sides: check units from one side only to change their country.',
+    'country.note':                '→ {to}: {g}, {n}',
+    'country.groups.one':          '{n} group',
+    'country.groups.other':        '{n} groups',
+    'country.units.one':           '{n} unit',
+    'country.units.other':         '{n} units',
+    'country.toCamp.blue.one':     ' — it moves to the blue side',
+    'country.toCamp.blue.other':   ' — they move to the blue side',
+    'country.toCamp.red.one':      ' — it moves to the red side',
+    'country.toCamp.red.other':    ' — they move to the red side',
+    'country.toCamp.neutrals.one': ' — it moves to the neutrals',
+    'country.toCamp.neutrals.other': ' — they move to the neutrals',
+    'country.campTargeted':        'targeted by tasks: {0}',
+    'country.campTargets':         'its tasks target: {0}',
+    'country.campTriggers':        'named in triggers: {0}',
+    'country.campBy':              'by',
+    'table.col.country':           'Country',
     'table.checkAll':              'Check/uncheck visible',
     'table.col.coalition':         'Coalition',
     'table.col.family':            'Family',
@@ -3899,6 +3967,51 @@ function collectSwapPatches(edits, unitsById) {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// PAYS — FONCTIONS PURES (ni DOM, ni t(), ni état de la page) : début
+// Table COUNTRY_VEHICLES : id, nom écrit par l'éditeur de mission, véhicules permis.
+// ═══════════════════════════════════════════════════════════════
+let GUS_VEH_CACHE = null;
+function gusVehIndex() {
+  if (GUS_VEH_CACHE) return GUS_VEH_CACHE;
+  const byId = new Map(), names = new Map();
+  for (const key of Object.keys(COUNTRY_VEHICLES.countries)) {
+    byId.set(Number(key), new Set(COUNTRY_VEHICLES.countries[key].map(i => COUNTRY_VEHICLES.types[i])));
+    names.set(Number(key), COUNTRY_VEHICLES.names[key]);
+  }
+  GUS_VEH_CACHE = { byId, names, known: new Set(COUNTRY_VEHICLES.types) };
+  return GUS_VEH_CACHE;
+}
+
+// Les pays proposés pour un camp : ids = mission.coalitions du camp ; types = les types que les groupes auront ; current = les id de pays en
+// vigueur des unités cochées. Rend [{ id, name, reason }] triés par nom (sans casse), puis par id ; reason : null, 'current' (toutes les unités
+// cochées sont déjà de ce pays), 'noCamp' (le fichier n'a pas de table `country` pour ce camp) ou 'noType' (le pays n'a pas l'un des types) —
+// dans cet ordre de priorité. Un id absent de COUNTRY_VEHICLES est écarté, un pays n'est proposé qu'une fois, un type que la table ne connaît
+// pas ne grise rien. names (facultatif) : { <id>: nom } des entrées du fichier, qui l'emporte sur le nom de la table ; campTable (facultatif, vrai
+// par défaut) : le fichier a une table `country` pour ce camp.
+function gusCountryOptions(ids, types, current, names, campTable) {
+  const idx = gusVehIndex();
+  const out = [], seen = new Set();
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const set = idx.byId.get(id);
+    if (set === undefined) continue;
+    let reason = null;
+    if (current.length > 0 && current.every(x => x === id)) reason = 'current';
+    else if (campTable === false) reason = 'noCamp';
+    else if (types.some(tp => idx.known.has(tp) && !set.has(tp))) reason = 'noType';
+    const own = (names && typeof names[id] === 'string') ? names[id] : idx.names.get(id);
+    out.push({ id, name: typeof own === 'string' ? own : '#' + id, reason });
+  }
+  out.sort((a, b) => {
+    const x = a.name.toLowerCase(), y = b.name.toLowerCase();
+    return x < y ? -1 : x > y ? 1 : a.id - b.id;
+  });
+  return out;
+}
+// ═══ PAYS — FONCTIONS PURES : fin ═══
+
+// ═══════════════════════════════════════════════════════════════
 // ÉTAT GLOBAL
 // ═══════════════════════════════════════════════════════════════
 const UI_STATE = {
@@ -3939,6 +4052,193 @@ function gusSetModel(model, ast) {
   UI_STATE.campTables   = lxCampTables(ast);
   UI_STATE.campIndex    = lxBuildCampIndex(ast, GUS_CATS);
 }
+
+// ═══════════════════════════════════════════════════════════════
+// PAYS — ÉTAT : le pays en vigueur d'une unité (en attente, sinon celui du fichier), les listes de la barre, le déplacement d'un groupe
+// ═══════════════════════════════════════════════════════════════
+function gusCurId(u) {
+  const e = UI_STATE.edits.get(u.unitId);
+  return (e && e.newCountry !== undefined) ? e.newCountry : u.countryId;
+}
+// Le camp en vigueur : celui de mission.coalitions qui porte le pays en attente (celui du fichier d'abord), sinon le camp du fichier.
+function gusCurCamp(u) {
+  const id = gusCurId(u);
+  if (id === u.countryId) return u.coalition;
+  return cntCampOf(UI_STATE.coalitions, id, u.coalition) || u.coalition;
+}
+// Le nom d'un pays qui n'est pas celui du fichier pour le groupe : celui de l'entrée du fichier pour ce camp, sinon celui de la table.
+function gusEntryName(id, camp) {
+  const n = (UI_STATE.entryNames[camp] || {})[id];
+  if (typeof n === 'string') return n;
+  const tbl = gusVehIndex().names.get(id);
+  return typeof tbl === 'string' ? tbl : '#' + id;
+}
+function gusCurName(u) {
+  const id = gusCurId(u);
+  return id === u.countryId ? u.country : gusEntryName(id, gusCurCamp(u));
+}
+
+// Le type que portera un membre de groupe : le type en attente, sinon celui du fichier ; et, si « Remplacer … par … » est rempli
+// (replace : { from, to }), le type que la barre donnera aux unités cochées visées.
+function gusMemberType(m, replace, checked) {
+  const e = UI_STATE.edits.get(m.unitId);
+  let ty = (e && e.newType !== undefined) ? e.newType : m.type;
+  if (replace && replace.to !== '' && checked.has(m.unitId) && (replace.from === '' || ty === replace.from)) ty = replace.to;
+  return ty;
+}
+// Les listes de pays pour des unités du modèle (leurs groupes entiers) : [{ camp, opts }], le camp en vigueur des premières d'abord ;
+// un pays n'est proposé que dans un camp, un camp sans option n'a pas de groupe.
+function gusCountryGroups(units, replace) {
+  const checked = new Set(units.map(u => u.unitId));
+  const types = new Set();
+  for (const gk of new Set(units.map(u => u.gk))) {
+    for (const m of UI_STATE.groupMembers.get(gk) || []) {
+      const ty = gusMemberType(m, replace, checked);
+      if (typeof ty === 'string') types.add(ty);
+    }
+  }
+  const current = units.map(gusCurId);
+  const out = [], seen = new Set();
+  for (const camp of cntCampOrder(gusCurCamp(units[0]))) {
+    const list = gusCountryOptions(UI_STATE.coalitions[camp] || [], [...types], current, UI_STATE.entryNames[camp], UI_STATE.campTables[camp] !== false).filter(o => !seen.has(o.id));
+    list.forEach(o => seen.add(o.id));
+    if (list.length) out.push({ camp, opts: list });
+  }
+  return out;
+}
+
+// Donne (id) ou rend (null) le pays du fichier à chaque unité du modèle du groupe `gk` ; rend les unitId dont la modification a changé.
+function gusSetGroupCountry(gk, id) {
+  const changed = [];
+  for (const m of UI_STATE.groupUnits.get(gk) || []) {
+    const ed = UI_STATE.edits.get(m.unitId) || {};
+    const before = ed.newCountry;
+    if (id === null || id === m.countryId) delete ed.newCountry; else ed.newCountry = id;
+    if (before !== ed.newCountry) changed.push(m.unitId);
+    if (Object.keys(ed).length === 0) UI_STATE.edits.delete(m.unitId);
+    else UI_STATE.edits.set(m.unitId, ed);
+  }
+  return changed;
+}
+
+// Ce que le changement de pays ferait des unités cochées : les groupes qui changent (rang), leurs unités (tous les membres du parcours),
+// le camp d'arrivée, et ceux des groupes qui quittent le camp du fichier.
+function gusCountryPlan(checked, toId) {
+  const first = gusCurCamp(checked[0]);
+  const toCamp = cntCampOf(UI_STATE.coalitions, toId, first) || first;
+  const groups = [], seen = new Set();
+  for (const u of checked) {
+    if (seen.has(u.gk)) continue;
+    seen.add(u.gk);
+    if (gusCurId(u) !== toId) groups.push(u.gk);
+  }
+  let nUnits = 0;
+  const leaving = [];
+  for (const gk of groups) {
+    const mem = UI_STATE.groupMembers.get(gk) || [];
+    nUnits += mem.length;
+    if (mem.length && mem[0].coalition !== toCamp) leaving.push(gk);
+  }
+  return { toId, toCamp, toName: gusEntryName(toId, toCamp), groups, nUnits, leaving };
+}
+
+// Import d'un pays pour l'unité `unit` : le groupe entier le reçoit s'il serait proposé et non grisé pour ce groupe seul (comme dans la barre,
+// sans « Remplacer … par … »). Vrai si le pays est donné (ou déjà celui du groupe), faux s'il est refusé.
+function gusImportCountry(unit, id) {
+  const members = UI_STATE.groupUnits.get(unit.gk) || [unit];
+  if (id === gusCurId(members[0])) return true;
+  let found = null;
+  for (const g of gusCountryGroups(members, null)) for (const o of g.opts) if (o.id === id) found = o;
+  if (!found || found.reason !== null) return false;
+  gusSetGroupCountry(unit.gk, id);
+  return true;
+}
+
+// Ce que le module demande au bloc commun du déplacement de pays (les `opts` de lxCountryPatches) : les catégories, les champs qu'il lit, et la
+// cohérence de la marche avec le modèle lu au chargement — la marche, unités écartées retirées, rend exactement les unités du modèle, dans
+// l'ordre, au même unitId et au même gk, et le même nombre d'unités écartées.
+function gusCountryOpts() {
+  return {
+    cats: GUS_CATS,
+    unitFn: gusUnitFields,
+    checkWalk(walk) {
+      const kept = walk.filter(r => !r.excluded && r.hasType);
+      const units = UI_STATE.model.units;
+      if (kept.length !== units.length) throw new Error('parcours : nombre d\'unités différent');
+      for (let i = 0; i < kept.length; i++) {
+        if (kept[i].unitId !== units[i].unitId || kept[i].gk !== units[i].gk) throw new Error('parcours : unité ' + i + ' différente');
+      }
+      if (walk.filter(r => r.excluded).length !== UI_STATE.model.excludedCount) throw new Error('parcours : nombre d\'unités écartées différent');
+    },
+  };
+}
+
+// Les groupes à déplacer, d'après les modifications en attente : [{ gk, camp, toCamp, category, toId, toName, members }] par rang de groupe
+// (camp : le camp du fichier ; toCamp : le camp d'arrivée, le même s'il ne change pas ; members : tous les membres du parcours, écartés compris).
+function gusCollectMoves() {
+  const gks = new Set();
+  for (const [id, ed] of UI_STATE.edits) {
+    if (ed.newCountry === undefined) continue;
+    const u = UI_STATE.unitsById.get(id);
+    if (!u) throw new Error('unitId ' + id + ' introuvable');
+    gks.add(u.gk);
+  }
+  const moves = [];
+  for (const gk of [...gks].sort((a, b) => a - b)) {
+    const members = UI_STATE.groupMembers.get(gk) || [];
+    const units = UI_STATE.groupUnits.get(gk) || [];
+    if (!members.length || !units.length) throw new Error('groupe introuvable : ' + gk);
+    const toId = gusCurId(units[0]);
+    if (typeof toId !== 'number') throw new Error('pays illisible : ' + gk);
+    for (const m of units) if (gusCurId(m) !== toId) throw new Error('groupe dont les unités n\'ont pas le même pays : ' + gk);
+    const camp = members[0].coalition;
+    const toName = gusVehIndex().names.get(toId);
+    if (typeof toName !== 'string') throw new Error('pays inconnu : ' + toId);
+    moves.push({ gk, camp, toCamp: cntCampOf(UI_STATE.coalitions, toId, camp) || camp, category: 'vehicle', toId, toName, members });
+  }
+  return moves;
+}
+
+// Contrôle d'après écriture : le texte écrit se relit, et pour chaque unité du parcours (écartées comprises) le pays, le camp et la catégorie
+// sont ceux voulus (un groupe qui change de pays reste entier), les tables touchées ont leurs clés 1…m, chaque type et chaque skill en attente
+// se relit à sa valeur et rien d'autre n'a bougé. Rend le message d'erreur, ou null.
+function gusVerifyWrite(patchedSrc, wanted) {
+  const { tokens, errors } = DCS_TOKENIZER.tokenize(patchedSrc);
+  if (errors.length > 0) return 'tokeniseur : ' + errors[0].message + ' L' + (errors[0].line + 1);
+  let ast;
+  try { ast = DCS_PARSER.parse(tokens); }
+  catch (err) { return 'parseur : ' + err.message; }
+  const struct = {};
+  const re = lxWalkGroups(ast, struct, GUS_CATS, gusUnitFields);
+  const before = UI_STATE.model.walk;
+  if (re.length !== before.length) return 'unités : ' + re.length + ' ≠ ' + before.length;
+  // Un unitId en double : on apparie par ordre d'apparition
+  const slots = new Map();
+  re.forEach((r, i) => { if (!slots.has(r.unitId)) slots.set(r.unitId, []); slots.get(r.unitId).push(i); });
+  const seen = new Map();
+  const gkMap = new Map(), gkBack = new Map();
+  for (const u of before) {
+    const n = seen.get(u.unitId) || 0;
+    seen.set(u.unitId, n + 1);
+    const at = (slots.get(u.unitId) || [])[n];
+    if (at === undefined) return 'unitId ' + u.unitId + ' disparu';
+    const u2 = re[at];
+    if (u2.rank !== u.rank || u2.groupName !== u.groupName || u2.groupId !== u.groupId || u2.name !== u.name) return 'unité ' + u.name + ' (' + u.unitId + ')';
+    const badCountry = lxVerifyUnitCountry(u, u2, wanted.country.get(u.unitId));
+    if (badCountry) return badCountry;
+    // le type et le skill : la valeur en attente, là où une position permet de l'écrire
+    const mu = UI_STATE.unitsById.get(u.unitId);
+    const ed = (mu && mu.typePos === u.typePos && UI_STATE.edits.get(u.unitId)) || {};
+    const wantType = (ed.newType !== undefined && u.typePos) ? ed.newType : u.type;
+    const wantSkill = (ed.newSkill !== undefined && u.skillPos) ? ed.newSkill : u.skill;
+    if (u2.type !== wantType) return 'type ' + u.name + ' (' + u.unitId + ')';
+    if (u2.skill !== wantSkill) return 'skill ' + u.name + ' (' + u.unitId + ')';
+    if (!gkMap.has(u.gk)) { gkMap.set(u.gk, u2.gk); if (gkBack.has(u2.gk)) return 'groupes confondus : ' + u.groupName; gkBack.set(u2.gk, u.gk); }
+    else if (gkMap.get(u.gk) !== u2.gk) return 'groupe coupé : ' + u.groupName;
+  }
+  return lxVerifyCountryStructure(wanted, struct);
+}
+
 
 // ═══════════════════════════════════════════════════════════════
 // UTILITAIRES UI
@@ -4177,7 +4477,7 @@ function applyFiltersAndRender() {
   if (UI_STATE.showModifiedOnly) {
     rows = rows.filter(u => {
       const e = UI_STATE.edits.get(u.unitId);
-      return e && (e.newType !== undefined || e.newSkill !== undefined);
+      return e && (e.newType !== undefined || e.newSkill !== undefined || e.newCountry !== undefined);
     });
   }
 
@@ -4185,7 +4485,7 @@ function applyFiltersAndRender() {
   const col = UI_STATE.sortCol;
   const dir = UI_STATE.sortDir === 'asc' ? 1 : -1;
   rows = [...rows].sort((a, b) => {
-    let va = a[col] ?? '', vb = b[col] ?? '';
+    let va = col === 'country' ? gusCurName(a) : (a[col] ?? ''), vb = col === 'country' ? gusCurName(b) : (b[col] ?? '');
     if (typeof va === 'number' && typeof vb === 'number') return dir * (va - vb);
     return dir * String(va).localeCompare(String(vb));
   });
@@ -4232,7 +4532,8 @@ function renderTable(rows) {
   let html = '';
   rows.forEach((unit, idx) => {
     const edit = UI_STATE.edits.get(unit.unitId) || {};
-    const isMod = edit.newType !== undefined || edit.newSkill !== undefined;
+    const isMod = edit.newType !== undefined || edit.newSkill !== undefined || edit.newCountry !== undefined;
+    const countryChanged = edit.newCountry !== undefined;
     const isSelected = UI_STATE.selected.has(unit.unitId);
     const currentType  = edit.newType  !== undefined ? edit.newType  : unit.type;
     const currentSkill = edit.newSkill !== undefined ? edit.newSkill : unit.skill;
@@ -4254,6 +4555,12 @@ function renderTable(rows) {
     html += `<tr class="${isMod ? 'row-modified' : ''}" data-unit-id="${unit.unitId}" data-idx="${idx}">
       <td><input type="checkbox" class="row-chk" data-unit-id="${unit.unitId}" data-row-idx="${idx}" ${isSelected ? 'checked' : ''}></td>
       <td><span class="coal-badge ${coalClass}">${unit.coalition}</span></td>
+      <td class="td-country">
+        <div style="display:flex;align-items:center;gap:4px">
+          <span class="country-cell${countryChanged ? ' changed' : ''}">${escHtml(gusCurName(unit))}</span>
+          <button class="btn-undo-cell btn-undo-country${countryChanged ? ' visible' : ''}" data-unit-id="${unit.unitId}" title="${t('table.undo')}">↺</button>
+        </div>
+      </td>
       <td><span class="fam-badge fam-${famMeta.css}">${t('family.' + unit.family)}</span></td>
       <td class="readonly" title="${t('table.readonly.title')}">${escHtml(unit.groupName)}</td>
       <td class="readonly td-unit" title="${t('table.readonly.title')}">${escHtml(unit.name)}<span class="u-grp"> ${escHtml(unit.groupName)}</span><span class="u-sum">${unitSummary(unit, edit)}</span></td>
@@ -4283,8 +4590,10 @@ function renderTable(rows) {
 function unitSummary(unit, edit) {
   const typeChg = edit.newType !== undefined, skillChg = edit.newSkill !== undefined;
   const skill = escHtml(skillChg ? edit.newSkill : unit.skill);
+  const country = escHtml(gusCurName(unit));
   return (typeChg ? `<span class="chg">${escHtml(edit.newType)} ↺</span>` : escHtml(unit.type)) + ' · ' +
-         (skillChg ? `<span class="chg">${skill}</span>` : skill);
+         (skillChg ? `<span class="chg">${skill}</span>` : skill) +
+         (country ? ' · ' + (edit.newCountry !== undefined ? `<span class="chg">${country}</span>` : country) : '');
 }
 
 function escHtml(s) {
@@ -4342,6 +4651,20 @@ document.getElementById('units-tbody').addEventListener('click', function(e) {
     if (Object.keys(ed).length === 0) UI_STATE.edits.delete(unitId);
     else UI_STATE.edits.set(unitId, ed);
     _updateRowAfterEdit(unitId);
+    updateEditsCount();
+    updateSaveBtn();
+    updateBulkBtn();
+    return;
+  }
+
+  // ── Rollback pays : le groupe entier retrouve son pays du fichier ───────────────────────
+  const undoCountryBtn = e.target.closest('.btn-undo-country');
+  if (undoCountryBtn) {
+    const unitId = parseInt(undoCountryBtn.dataset.unitId, 10);
+    const unit = UI_STATE.unitsById.get(unitId);
+    if (!unit) return;
+    gusSetGroupCountry(unit.gk, null);
+    for (const m of UI_STATE.groupUnits.get(unit.gk) || []) _updateRowAfterEdit(m.unitId);
     updateEditsCount();
     updateSaveBtn();
     updateBulkBtn();
@@ -4421,6 +4744,16 @@ function _updateRowAfterEdit(unitId) {
     valSpan.classList.toggle('placeholder', !typeChanged);
     const undoType = cell.parentElement?.querySelector('.btn-undo-type');
     if (undoType) undoType.classList.toggle('visible', typeChanged);
+  }
+
+  // Cellule pays
+  const cc = tr.querySelector('.country-cell');
+  if (cc) {
+    const chg = ed.newCountry !== undefined;
+    cc.textContent = gusCurName(unit);
+    cc.classList.toggle('changed', chg);
+    const undoCountry = tr.querySelector('.btn-undo-country');
+    if (undoCountry) undoCountry.classList.toggle('visible', chg);
   }
 
   // Cellule skill
@@ -4549,12 +4882,83 @@ function updateSaveBtn() {
     : t('footer.save.titleDisabled');
   document.getElementById('btn-export-json').disabled = !hasEdits;
 }
+// Le champ « Pays » de la barre et sa note, d'après les unités cochées et le « Remplacer … par … » de la barre : désactivé sans unité cochée
+// ou si elles sont de camps différents (camp en vigueur) ; sinon la liste groupée par camp, le choix gardé s'il reste permis.
+function gusBulkReplace() {
+  return {
+    from: UI_STATE.bulkFromCombobox ? UI_STATE.bulkFromCombobox.getValue() : '',
+    to:   UI_STATE.bulkToCombobox   ? UI_STATE.bulkToCombobox.getValue()   : '',
+  };
+}
+function gusBulkChecked() {
+  const out = [];
+  if (!UI_STATE.unitsById) return out;
+  for (const id of UI_STATE.selected) { const u = UI_STATE.unitsById.get(id); if (u) out.push(u); }
+  return out;
+}
+let gusBulkCountryHtml = null;
+function renderBulkCountry() {
+  const sel = document.getElementById('bulk-country'), note = document.getElementById('bulk-note');
+  const checked = gusBulkChecked();
+  const camps = new Set(checked.map(gusCurCamp));
+  const state = checked.length === 0 ? 'none' : camps.size > 1 ? 'mixed' : 'ok';
+  const groups = state === 'ok' ? gusCountryGroups(checked, gusBulkReplace()) : [];
+  // le choix revient à « — inchangé — » s'il n'est plus proposé ou s'il est grisé
+  let chosen = sel.value === '' ? null : Number(sel.value);
+  if (chosen !== null) {
+    let o = null;
+    for (const g of groups) if (!o) o = g.opts.find(x => x.id === chosen) || null;
+    if (!o || o.reason !== null) chosen = null;
+  }
+  let html = '<option value="">' + escHtml(t('country.keep')) + '</option>';
+  for (const g of groups) {
+    html += '<optgroup label="' + escHtml(t('country.camp.' + g.camp)) + '">';
+    for (const o of g.opts) {
+      html += '<option value="' + o.id + '"' + (o.reason ? ' disabled' : '') + '>' + escHtml(o.name + (o.reason ? ' — ' + t('country.' + o.reason) : '')) + '</option>';
+    }
+    html += '</optgroup>';
+  }
+  if (html !== gusBulkCountryHtml) { sel.innerHTML = html; gusBulkCountryHtml = html; }
+  sel.value = chosen === null ? '' : String(chosen);
+  sel.disabled = state !== 'ok';
+  // la note
+  let text = '', links = '';
+  if (state === 'mixed') text = t('country.mixed');
+  else if (state === 'ok') {
+    if (chosen === null) text = t('country.hint');
+    else {
+      const plan = gusCountryPlan(checked, chosen);
+      text = t('country.note').replace('{g}', tn('country.groups', plan.groups.length)).replace('{n}', tn('country.units', plan.nUnits)).split('{to}').join(plan.toName);
+      if (plan.leaving.length) text += tn('country.toCamp.' + plan.toCamp, plan.leaving.length);
+      text += '. ' + t('country.hint');
+      // les liens au camp des groupes qui le quittent : une ligne par sorte, sans rien bloquer
+      const kinds = [['targetedBy', 'country.campTargeted', (nm, l) => nm + ' (' + t('country.campBy') + ' ' + l.join(', ') + ')'],
+                     ['targets', 'country.campTargets', (nm, l) => nm + ' (' + l.join(', ') + ')'],
+                     ['triggers', 'country.campTriggers', (nm, l) => nm + ' (' + l.length + ')']];
+      for (const [key, tk, fmt] of kinds) {
+        const items = [];
+        for (const gk of plan.leaving) {
+          const l = UI_STATE.campIndex ? UI_STATE.campIndex.get(gk) : undefined;
+          if (!l || !l[key].length) continue;
+          const m0 = (UI_STATE.groupMembers.get(gk) || [])[0];
+          items.push(fmt(m0 && m0.groupName ? m0.groupName : '#' + (m0 ? m0.groupId : gk), l[key]));
+        }
+        if (items.length) links += '<div class="camp-warn">' + escHtml(t(tk).split('{0}').join(items.join(', '))) + '</div>';
+      }
+    }
+  }
+  note.className = state === 'mixed' ? 'warn' : '';
+  note.innerHTML = escHtml(text) + links;
+}
+
 function updateBulkBtn() {
+  renderBulkCountry();
   const from  = UI_STATE.bulkFromCombobox ? UI_STATE.bulkFromCombobox.getValue() : '';
   const to    = UI_STATE.bulkToCombobox   ? UI_STATE.bulkToCombobox.getValue()   : '';
   const skill = document.getElementById('bulk-skill').value;
+  const country = document.getElementById('bulk-country').value;
   const hasSel = UI_STATE.selected.size > 0;
-  const hasAction = from !== '' || to !== '' || skill !== '';
+  const hasAction = from !== '' || to !== '' || skill !== '' || country !== '';
   document.getElementById('btn-bulk-apply').disabled = !hasSel || !hasAction;
 }
 
@@ -4619,13 +5023,23 @@ document.getElementById('toggle-modified').addEventListener('change', function()
 // ═══════════════════════════════════════════════════════════════
 // bulk-skill reste un <select> natif
 document.getElementById('bulk-skill').addEventListener('change', updateBulkBtn);
+document.getElementById('bulk-country').addEventListener('change', updateBulkBtn);
 
 document.getElementById('btn-bulk-apply').addEventListener('click', () => {
   const fromType = UI_STATE.bulkFromCombobox ? UI_STATE.bulkFromCombobox.getValue() : '';
   const toType   = UI_STATE.bulkToCombobox   ? UI_STATE.bulkToCombobox.getValue()   : '';
   const skill    = document.getElementById('bulk-skill').value;
 
-  let applied = 0;
+  // le pays choisi : encore proposé et non grisé pour les unités cochées, avec les types qu'auront les groupes
+  let toCountry = document.getElementById('bulk-country').value === '' ? null : Number(document.getElementById('bulk-country').value);
+  if (toCountry !== null) {
+    const checked = gusBulkChecked();
+    const groups = checked.length ? gusCountryGroups(checked, { from: fromType, to: toType }) : [];
+    const ok = groups.some(g => g.opts.some(o => o.id === toCountry && o.reason === null));
+    if (!ok) toCountry = null;
+  }
+
+  const applied = new Set();
   for (const unitId of UI_STATE.selected) {
     const unit = UI_STATE.unitsById.get(unitId);
     if (!unit) continue;
@@ -4654,13 +5068,23 @@ document.getElementById('btn-bulk-apply').addEventListener('click', () => {
     if (changed) {
       if (Object.keys(edit).length === 0) UI_STATE.edits.delete(unitId);
       else UI_STATE.edits.set(unitId, edit);
-      applied++;
+      applied.add(unitId);
     }
+  }
+
+  // Pays : chaque groupe qui porte une unité cochée le reçoit sur chacun de ses membres (et le perd s'il revient à son pays du fichier)
+  if (toCountry !== null) {
+    const gks = [];
+    for (const unitId of UI_STATE.selected) {
+      const unit = UI_STATE.unitsById.get(unitId);
+      if (unit && gks.indexOf(unit.gk) < 0) gks.push(unit.gk);
+    }
+    for (const gk of gks) for (const id of gusSetGroupCountry(gk, toCountry)) applied.add(id);
   }
 
   // Re-render complet
   applyFiltersAndRender();
-  showToast(tn('toast.bulkApplied', applied), 'success');
+  showToast(tn('toast.bulkApplied', applied.size), 'success');
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -4676,8 +5100,20 @@ document.getElementById('btn-save').addEventListener('click', async () => {
     const srcText = UI_STATE.model.source._text;
     const patches = collectSwapPatches(UI_STATE.edits, UI_STATE.unitsById);
 
+    // Les groupes dont le pays change : le bloc commun réécrit leurs tables sur la même liste (il emporte les patches de type et de skill
+    // tombés dans le corps d'un groupe déplacé) ; sans pays changé, la liste est celle de toujours.
+    const wanted = { country: new Map(), camps: new Map(), entries: [], lists: [] };
+    const moves = gusCollectMoves();
+    if (moves.length) {
+      lxCountryPatches(srcText, moves, patches, wanted, gusCountryOpts());
+      lxCheckPatches(patches);
+      patches.sort((a, b) => b.pos.start.offset - a.pos.start.offset);
+    }
+
     const patchedSrc = applyPatches(srcText, patches);
     retokenizeSafety(patchedSrc); // throw si KO
+    const bad = gusVerifyWrite(patchedSrc, wanted);
+    if (bad) throw new Error('Vérification : ' + bad);
 
     mtbSpinner(t('spinner.rebuilding'));
     await new Promise(r => setTimeout(r, 0));
@@ -4812,12 +5248,13 @@ document.getElementById('btn-export-json').addEventListener('click', () => {
     const entry = { unitId, name: unit.name, groupName: unit.groupName };
     if (ed.newType  !== undefined) entry.newType  = ed.newType;
     if (ed.newSkill !== undefined) entry.newSkill = ed.newSkill;
+    if (ed.newCountry !== undefined) entry.newCountry = ed.newCountry;
     editsArr.push(entry);
   }
 
   const payload = {
     format:     'dcs-ground-unit-swapper-edits',
-    version:    1,
+    version:    2,
     mizFilename: UI_STATE.model.source.mizFilename,
     exportedAt: new Date().toISOString(),
     edits:      editsArr,
@@ -4875,6 +5312,7 @@ document.getElementById('json-file-input').addEventListener('change', async (e) 
   }
 
   let applied = 0, ignored = 0;
+  const countryReqs = [];   // les pays se donnent après tous les types : un pays se juge sur les types que les groupes auront
   for (const entry of (payload.edits || [])) {
     const unit = UI_STATE.unitsById.get(entry.unitId);
     if (!unit) {
@@ -4887,7 +5325,15 @@ document.getElementById('json-file-input').addEventListener('change', async (e) 
     if (entry.newSkill !== undefined) ed.newSkill = entry.newSkill;
     if (Object.keys(ed).length === 0) UI_STATE.edits.delete(entry.unitId);
     else UI_STATE.edits.set(entry.unitId, ed);
-    applied++;
+    if (entry.newCountry !== undefined) countryReqs.push({ unit, id: entry.newCountry, other: entry.newType !== undefined || entry.newSkill !== undefined });
+    else applied++;
+  }
+  // Un pays est donné au groupe entier de l'unité, s'il serait proposé et non grisé pour ce groupe seul ; sinon il est ignoré (l'entrée
+  // compte parmi les ignorées, son type et son skill s'appliquent).
+  for (const req of countryReqs) {
+    const ok = gusImportCountry(req.unit, req.id);
+    if (!ok) ignored++;
+    if (ok || req.other) applied++;
   }
 
   applyFiltersAndRender();
@@ -6059,6 +6505,7 @@ function tbmScrolled(e) {
 // Listes déroulantes au thème de l'interface : tout <select> de l'outil passe par le bloc ci-dessus.
 initListes({
   label: function(sel) {
+    if (sel.id === 'bulk-country') return t('bulk.country.list');
     const g = sel.closest('.filter-group'), l = g && g.querySelector('.filter-label');
     return l ? l.textContent.trim() : t('table.col.skill');
   },

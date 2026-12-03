@@ -10,7 +10,8 @@ tools (Comm Plan Editor, Ground Unit Swapper, Weather Editor, Loadout Editor), i
   (b) one change made on screen, then Save;
   (c) the written file read back by the tool and by a real Lua interpreter (lupa);
 then, for the Loadout Editor, a country change within the side, a country change to the other side, and the check that the
-countries of a side absent from the file are greyed out.
+countries of a side absent from the file are greyed out; for the Ground Unit Swapper, a country change through the bar (within the
+side, to another side with a change of type, a group with a Client slot) and the JSON of the changes in format version 2 and 1.
 One line per case, [OK], [FAIL] or [SKIP] (nothing to edit or no country to go to, in a mission given on the command line; a
 fixture never skips an edit). A mission that a tool refuses (an error message, or no answer within 30 s) is a [FAIL] on its case (a),
 with the text of the message, and the bench goes on with the next tool; so is a page error or a console.error during (a) or (b).
@@ -54,6 +55,7 @@ def main():
         return 2
     import allers_retours as ar
     import le_pays
+    import gus_pays
 
     repo = os.path.abspath(args.repo)
     fixtures_run = not args.missions
@@ -82,12 +84,14 @@ def main():
             stop = True
 
     le_refused = False
+    gu_refused = False
     try:
         with sync_playwright() as pw:
             browser = pw.chromium.launch(args=['--no-sandbox'])
             for miz in missions:
                 label = miz.stem
                 le_refused = False
+                gu_refused = False
                 for mod in tools:
                     r = ar.run_tool(browser, repo, mod, miz, out, label)
                     who = f'{label} / {ar.NAMES[mod]}'
@@ -96,6 +100,7 @@ def main():
                         report('FAIL', f'{who} / (a) round trip with no change', str(r['a']['bad']['load']))
                         stop = False
                         le_refused = le_refused or mod == 'le'
+                        gu_refused = gu_refused or mod == 'gu'
                         continue
                     if r['skip']:
                         report('FAIL' if fixtures_run else 'SKIP', f'{who} / nothing to edit', r['skip'])
@@ -117,6 +122,13 @@ def main():
                     break
                 if 'le' in tools and not le_refused:
                     for name, status, detail in le_pays.country_cases(browser, repo, miz, out, label):
+                        report(status, f'{label} / {name}', detail)
+                        if stop:
+                            break
+                if stop:
+                    break
+                if 'gu' in tools and not gu_refused:
+                    for name, status, detail in gus_pays.country_cases(browser, repo, miz, out, label):
                         report(status, f'{label} / {name}', detail)
                         if stop:
                             break
