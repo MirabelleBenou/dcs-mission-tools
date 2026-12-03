@@ -7,8 +7,8 @@ dist/dcs_mission_tools.html, by its tile: rebuild dist/ first). Four cases, each
       its side offers and allows it, else to the first country that it does: every unit of the group is checked, the country is picked in the list, Apply to selection, Save;
   (b) a vehicle group of another side (Armor 1 / Armor RU, ...) changes side, to Georgia when it is allowed, else the first allowed country of
       the other sides, with a change of type of one of its units made in the same save;
-  (c) on a variant of the mission made here, where one unit of that group is a Client slot: one unit of the group is checked, the whole group
-      goes, the Client slot included, and the note counts it;
+  (c) on a variant of the mission made here, where the last unit of that group is a Client slot: one unit of the group is checked, the whole group
+      goes, the Client slot included, and the note counts all the members of the group, the Client slot among them;
   (d) the changes exported as JSON (format version 2) and imported on the file reloaded give the same pending countries; a version 1 file
       imports as before; a country that the group could not have is ignored, counted among the ignored entries, and the rest of its entry applies.
 Each .miz written is checked: it passes retokenizeSafety, deplacements.analyse says that only the moved groups changed (at the right side and
@@ -296,7 +296,7 @@ def case_c(browser, repo, miz, out, label):
             bad.append(f"the Client slot {victim['name']} is {u and u.get('skill')!r} after the move")
         if errors:
             bad.append('page errors: ' + str(errors[:2]))
-        return ('FAIL', '; '.join(bad[:4])) if bad else ('OK', f"{b['name']} ({len(b['units'])} units + a Client slot) -> {side} / {opt['text']}")
+        return ('FAIL', '; '.join(bad[:4])) if bad else ('OK', f"{b['name']} ({len(b['units'])} members, one of them a Client slot, counted by the note) -> {side} / {opt['text']}")
     finally:
         ctx.close()
 
