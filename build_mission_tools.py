@@ -19,6 +19,7 @@ Sources images (à placer dans ./tiles/) :
 """
 
 import base64
+import json
 import os
 import re
 import sys
@@ -34,7 +35,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.2.0'
-DEV_BUILD   = 2   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 3   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -107,6 +108,8 @@ AIRCRAFT_MASSES_JSON = 'data/aircraft_masses.json'
 AIRCRAFT_PYLONS_JSON = 'data/aircraft_pylons.json'
 AIRCRAFT_VIEWS_JSON = 'data/aircraft_views.json'
 COUNTRY_TYPES_JSON = 'data/country_types.json'
+COUNTRY_VEHICLES_JSON = 'data/country_vehicles.json'
+COUNTRY_VEHICLES_MODULE = 'modules/dcs_ground_unit_swapper.html'
 LOADOUT_RULES_JSON = 'data/loadout_rules.json'
 AIRPORT_NAMES_JSON = 'data/airport_names.json'
 
@@ -157,6 +160,54 @@ def check_inline_tables():
             sys.exit(1)
         print(f'  [OK] {label[0].upper() + label[1:]} identique à {json_path}')
     check_views_generated()
+    check_country_vehicles()
+
+
+def render_country_vehicles():
+    """Le texte de la table COUNTRY_VEHICLES du Ground Unit Swapper : data/country_vehicles.json (`types`, `countries`) plus `names`, le nom
+    de data/country_types.json pour chaque id de `countries`. Même sérialisation que les autres tables en ligne : un véhicule par ligne,
+    puis un pays par ligne, puis un nom par ligne ; sans saut de ligne final. Arrête le build (code 1) si un fichier est illisible ou
+    si un pays de `countries` n'a pas de nom."""
+    try:
+        with open(os.path.join(SCRIPT_DIR, COUNTRY_VEHICLES_JSON), 'r', encoding='utf-8') as fh:
+            veh = json.load(fh)
+        with open(os.path.join(SCRIPT_DIR, COUNTRY_TYPES_JSON), 'r', encoding='utf-8') as fh:
+            names = {k: v['name'] for k, v in json.load(fh)['countries'].items()}
+        missing = [k for k in veh['countries'] if k not in names]
+    except (OSError, ValueError, KeyError) as exc:
+        print(f'  [ERREUR] La table des pays et de leurs véhicules est illisible ({exc}) — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    if missing:
+        print(f'  [ERREUR] Pays de {COUNTRY_VEHICLES_JSON} sans nom dans {COUNTRY_TYPES_JSON} : {", ".join(missing[:5])} — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    j = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+    return ('{"types":[\n' + ',\n'.join(j(x) for x in veh['types']) + '],\n"countries":{\n' +
+            ',\n'.join('%s:%s' % (j(k), j(v)) for k, v in veh['countries'].items()) + '},\n"names":{\n' +
+            ',\n'.join('%s:%s' % (j(k), j(names[k])) for k in veh['countries']) + '}}')
+
+
+def check_country_vehicles():
+    """Garde d'identité : la table COUNTRY_VEHICLES du Ground Unit Swapper (entre ses marqueurs BEGIN / END) doit être identique à la
+    composition de data/country_vehicles.json et des noms de data/country_types.json (render_country_vehicles). Sinon le build s'arrête."""
+    try:
+        with open(os.path.join(SCRIPT_DIR, COUNTRY_VEHICLES_MODULE), 'r', encoding='utf-8') as fh:
+            html = fh.read()
+    except OSError as exc:
+        print(f'  [ERREUR] Module illisible ({exc}) — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    for edge in ('BEGIN', 'END'):
+        n = html.count('/* COUNTRY_VEHICLES:' + edge + ' */')
+        if n != 1:
+            print(f'  [ERREUR] Le marqueur COUNTRY_VEHICLES:{edge} figure {n} fois dans {COUNTRY_VEHICLES_MODULE} (attendu : une fois) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+    m = re.search(r'/\* COUNTRY_VEHICLES:BEGIN \*/\nconst COUNTRY_VEHICLES = (.*?);\n/\* COUNTRY_VEHICLES:END \*/', html, re.DOTALL)
+    if not m:
+        print(f'  [ERREUR] Marqueurs COUNTRY_VEHICLES introuvables dans {COUNTRY_VEHICLES_MODULE} — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    if m.group(1) != render_country_vehicles():
+        print(f'  [ERREUR] La table COUNTRY_VEHICLES de {COUNTRY_VEHICLES_MODULE} diffère de {COUNTRY_VEHICLES_JSON} et des noms de {COUNTRY_TYPES_JSON} — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    print(f'  [OK] Table COUNTRY_VEHICLES identique à data/ ({COUNTRY_VEHICLES_MODULE})')
 
 
 def check_views_generated():
@@ -441,8 +492,8 @@ def check_parser_block():
         print(f'  [OK] Bloc du parseur identique à parser_block.py ({mod["src"]})')
 
 
-# Les modules qui portent le bloc du déplacement de pays (pays_block.py) ; le Ground Unit Swapper les rejoindra.
-PAYS_BLOCK_MODULES = ('modules/dcs_loadout_editor.html',)
+# Les modules qui portent le bloc du déplacement de pays (pays_block.py).
+PAYS_BLOCK_MODULES = ('modules/dcs_loadout_editor.html', 'modules/dcs_ground_unit_swapper.html')
 # Les fonctions que le bloc définit : aucune ne doit être définie, ni réaffectée, hors de ses marqueurs.
 PAYS_FUNCTIONS = tuple(re.findall(r'^function\s+(\w+)\(', build_pays_block(), re.M))
 _PAYS_NAMES = '(?:' + '|'.join(re.escape(n) for n in PAYS_FUNCTIONS) + ')'
