@@ -3,10 +3,10 @@
 
 Ground Unit Swapper, the Country field of the bulk edit bar, through the bar, in a headless Chromium (the tool is opened through the shell,
 dist/dcs_mission_tools.html, by its tile: rebuild dist/ first). Four cases, each returned as a case:
-  (a) a vehicle group of the blue side (the first of Armor 3 / Armor US, else the first blue group that can go somewhere) goes to the first
-      country that its side offers and allows: every unit of the group is checked, the country is picked in the list, Apply to selection, Save;
-  (b) a vehicle group of another side (Armor 1 / Armor RU, ...) changes side, to the first allowed country of the other sides, with a change of
-      type of one of its units made in the same save;
+  (a) a vehicle group of the blue side (the first of Armor 3 / Armor US, else the first blue group that can go somewhere) goes to Australia when
+      its side offers and allows it, else to the first country that it does: every unit of the group is checked, the country is picked in the list, Apply to selection, Save;
+  (b) a vehicle group of another side (Armor 1 / Armor RU, ...) changes side, to Georgia when it is allowed, else the first allowed country of
+      the other sides, with a change of type of one of its units made in the same save;
   (c) on a variant of the mission made here, where one unit of that group is a Client slot: one unit of the group is checked, the whole group
       goes, the Client slot included, and the note counts it;
   (d) the changes exported as JSON (format version 2) and imported on the file reloaded give the same pending countries; a version 1 file
@@ -65,19 +65,20 @@ def check_group(page, group, only_first=False):
     page.wait_for_timeout(300)
 
 
-def pick_country(page, want):
-    """Picks the first enabled country of the sides `want` ('same': the group's side, 'other': the others). Returns (side, option)."""
+def pick_country(page, want, prefer=None):
+    """Picks an enabled country of the sides `want` ('same': the group's side, 'other': the others): the one called `prefer` when it is there
+    and enabled, else the first. Returns (side, option), or None."""
     menu = menu_by_side(page)
     groups = menu[:1] if want == 'same' else menu[1:]
-    for side, opts in groups:
-        for o in opts:
-            if not o['disabled']:
-                bar_trigger(page).click()
-                page.wait_for_timeout(150)
-                page.locator('ul[role=listbox] li[role=option]:visible', has_text=re.compile('^' + re.escape(o['text']) + '$')).first.click()
-                page.wait_for_timeout(300)
-                return side, o
-    return None
+    enabled = [(side, o) for side, opts in groups for o in opts if not o['disabled']]
+    if not enabled:
+        return None
+    side, o = next((x for x in enabled if x[1]['text'] == prefer), enabled[0])
+    bar_trigger(page).click()
+    page.wait_for_timeout(150)
+    page.locator('ul[role=listbox] li[role=option]:visible', has_text=re.compile('^' + re.escape(o['text']) + '$')).first.click()
+    page.wait_for_timeout(300)
+    return side, o
 
 
 def find_groups(page, want_first, want_other):
@@ -148,7 +149,7 @@ def case_a(browser, repo, miz, out, label):
         if a is None:
             raise Skip('no ground unit')
         check_group(page, a)
-        picked = pick_country(page, 'same')
+        picked = pick_country(page, 'same', 'Australia')
         if picked is None:
             raise Skip(f"no enabled country in the side of {a['name']}")
         side, opt = picked
@@ -205,7 +206,7 @@ def case_b(browser, repo, miz, out, label):
             new_type = change_type(page, unit['unitId'], depth)
             if new_type and new_type != unit['type']:
                 check_group(page, b)
-                picked = pick_country(page, 'other')
+                picked = pick_country(page, 'other', 'Georgia')
                 if picked is not None:
                     break
             elif not new_type:
@@ -272,7 +273,7 @@ def case_c(browser, repo, miz, out, label):
         excluded = page.evaluate("()=>UI_STATE.model.excludedCount")
         members = page.evaluate("gk=>UI_STATE.groupMembers.get(gk).length", page.evaluate("id=>UI_STATE.unitsById.get(id).gk", b['units'][0]['unitId']))
         check_group(page, b, only_first=True)
-        picked = pick_country(page, 'other')
+        picked = pick_country(page, 'other', 'Georgia')
         if picked is None:
             raise Skip(f"no enabled country in another side for {b['name']}")
         side, opt = picked
@@ -318,7 +319,7 @@ def case_d(browser, repo, miz, out, label):
             raise Skip('no ground unit')
         other = next((g for g in groups if g['name'] != a['name'] and g['units']), None)
         check_group(page, a)
-        picked = pick_country(page, 'same')
+        picked = pick_country(page, 'same', 'Australia')
         if picked is None:
             raise Skip(f"no enabled country in the side of {a['name']}")
         side, opt = picked
