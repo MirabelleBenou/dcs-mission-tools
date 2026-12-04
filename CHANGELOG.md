@@ -2,6 +2,8 @@
 
 All notable changes to **DCS Mission Tools**, newest first.
 
+### Version numbers
+
 Each release is a GitHub release tagged `MT-V<major>.<minor>.<patch>` (up to 2.0.0, tags read `v<x.y.z>`):
 - **major**: a redesign, or a file format that breaks;
 - **minor**: a new tool, screen or function, or a change visible everywhere;
