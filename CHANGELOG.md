@@ -12,7 +12,9 @@ The version shows once, at the bottom of the home screen: a released file shows 
 ## Unreleased
 
 **Radio and aircraft names**
-- The Comm Plan Editor now names the radios that DCS presets in the mission: the UH-1H's single preset radio is the *AN/ARC-51BX (UHF)*, and the Ka-50 III's are the *R-828 (VHF FM)* and the *ARK-22 (ADF)*.
+- The Comm Plan Editor now names the radios that DCS presets in the mission: the UH-1H's single preset radio is the *AN/ARC-51 (UHF)*, and the Ka-50 III's are the *R-828 (VHF FM)* and the *ARK-22 (ADF)*.
+- The Comm Plan Editor takes its radios and their bands from the DCS mission editor: 17 more aircraft have named radios, 20 more have bands, and a frequency is now checked against the band the mission editor accepts (the Mi-24P and Mi-8MT R-863, for one, covers 100–399.9 MHz). Radios that the mission editor does not preset are no longer listed.
+- The Loadout Editor offers every store the DCS mission editor allows on each pylon, and weighs stores as the mission editor does.
 - The Ground Unit Swapper names the F-100D, F-14A Late, F-14A Export and F-14B(U), and shows the early F-14A as *F-14A* instead of *F-14B*.
 
 **Ground Unit Swapper: country**

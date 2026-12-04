@@ -4,16 +4,17 @@
 
 Table `CLSID -> weapon name`, sorted by key, used by the **Loadout Editor** to show each pylon by the name of its weapon. A CLSID missing from the table is shown as is.
 
-- **Source**: the `dcs/weapons_data.py` module of [pydcs](https://github.com/pydcs/dcs) **1.0.0** (PyPI wheel `pydcs-1.0.0-py3-none-any.whl`).
-- **Licence**: pydcs is **LGPL-3.0-or-later**; the table is derived from it and carries the same licence. The full text is in [`COPYING.LESSER`](COPYING.LESSER).
-- **Regenerate** (the module is read as text, not executed):
+- **Source**: the `dcs/weapons_data.py` module of [pydcs](https://github.com/pydcs/dcs) **1.0.0** (PyPI wheel `pydcs-1.0.0-py3-none-any.whl`) **and the survey of the DCS World 2.9.32 mission editor** ([`tools/releve_dcs/`](../tools/releve_dcs/)): the table is pydcs's plus every CLSID the survey names.
+- **Priority**: the game first. When pydcs and the survey both name a CLSID, the survey's name is written.
+- **Licence**: pydcs is **LGPL-3.0-or-later**; the part drawn from it carries the same licence. The full text is in [`COPYING.LESSER`](COPYING.LESSER). The values read from the game add no licence, as for `aircraft_masses.json`.
+- **Regenerate** (the pydcs module is read as text, not executed; `releve_dcs.json` is the survey file, `reference.csv` the list of flyable types, which this table does not depend on):
 
   ```
   pip download --no-deps pydcs==1.0.0 -d /tmp/pydcs
-  python3 -I tools/gen_weapon_names.py /tmp/pydcs/pydcs-1.0.0-py3-none-any.whl
+  python3 -I tools/gen_weapon_names.py /tmp/pydcs/pydcs-1.0.0-py3-none-any.whl --releve releve_dcs.json --reference reference.csv
   ```
 
-  Running it again on the same version rewrites the same bytes.
+  Without `--releve` and `--reference` the table is pydcs's alone. Running it again on the same files rewrites the same bytes.
 - **Copy inside the module**: `modules/dcs_loadout_editor.html` carries the same table between the markers `/* WEAPON_NAMES:BEGIN */` and `/* WEAPON_NAMES:END */`, so the tool stays a single autonomous file. `build_mission_tools.py` stops the build if that copy differs from `weapon_names.json`.
 
 ## aircraft_limits.json
@@ -54,17 +55,18 @@ Table `DCS aircraft type -> weights`, sorted by key, one line per type, used by 
 
 Table `DCS aircraft type -> pylons -> weapons each pylon accepts`, used by the **Loadout Editor** to compose a loadout station by station: one row per pylon, a drop-down with the weapons the pylon accepts, and the weight of the loadout. A type missing from the table cannot be composed.
 
-- **Shape**: `{"clsids": [...], "weights": [...], "types": {"<type>": {"<pylon>": [index, ...]}}}`. `clsids` is sorted and `weights` has the same rank (kg from pydcs, `null` when pydcs gives none); for each type the pylons are in numeric order and, for each pylon, the weapons (indexes into `clsids`) in pydcs order. Every type that declares at least one pylon is in the table.
-- **Source**: the `dcs/planes.py`, `dcs/helicopters.py` and `dcs/weapons_data.py` modules of [pydcs](https://github.com/pydcs/dcs) **1.0.0** (same wheel as above): the `PylonN` classes of each aircraft class that declares an `id`, and the `weight` of each `Weapons` entry.
-- **Licence**: LGPL-3.0-or-later, as for `weapon_names.json` ([`COPYING.LESSER`](COPYING.LESSER)).
-- **Regenerate** (the modules are read as text, not executed):
+- **Shape**: `{"clsids": [...], "weights": [...], "types": {"<type>": {"<pylon>": [index, ...]}}}`. `clsids` is sorted and `weights` has the same rank (kg from the game, else from pydcs, `null` when neither gives one); for each type the pylons are in numeric order and, for each pylon, the weapons (indexes into `clsids`) in the order of the game, or of pydcs for a type the survey does not cover. Every type that declares at least one pylon is in the table.
+- **Source**: the `dcs/planes.py`, `dcs/helicopters.py` and `dcs/weapons_data.py` modules of [pydcs](https://github.com/pydcs/dcs) **1.0.0** (same wheel as above) **and the survey of the DCS World 2.9.32 mission editor** ([`tools/releve_dcs/`](../tools/releve_dcs/)). pydcs: the `PylonN` classes of each aircraft class that declares an `id`, and the `weight` of each `Weapons` entry. Survey: for each flyable type outside WWII (`reference.csv`, without the JF-17) that it holds, the pylons the game declares, only those that carry at least one CLSID, each with the CLSID of its `Launchers` (no duplicate, the first kept); the weight of a weapon is the survey's `weapons[CLSID].weight`, as it is (negative ones included).
+- **Priority**: the game first. For a type the survey covers, its pylons replace pydcs's; every other type keeps pydcs's. A weight comes from the survey, else from pydcs, else is `null`.
+- **Licence**: LGPL-3.0-or-later for the part drawn from pydcs, as for `weapon_names.json` ([`COPYING.LESSER`](COPYING.LESSER)); the values read from the game add no licence, as for `aircraft_masses.json`.
+- **Regenerate** (the pydcs modules are read as text, not executed):
 
   ```
   pip download --no-deps pydcs==1.0.0 -d /tmp/pydcs
-  python3 -I tools/gen_aircraft_pylons.py /tmp/pydcs/pydcs-1.0.0-py3-none-any.whl
+  python3 -I tools/gen_aircraft_pylons.py /tmp/pydcs/pydcs-1.0.0-py3-none-any.whl --releve releve_dcs.json --reference reference.csv
   ```
 
-  Running it again on the same version rewrites the same bytes.
+  Without `--releve` and `--reference` the table is pydcs's alone. Running it again on the same files rewrites the same bytes.
 - **Copy inside the module**: `modules/dcs_loadout_editor.html` carries the same table between the markers `/* AIRCRAFT_PYLONS:BEGIN */` and `/* AIRCRAFT_PYLONS:END */`. `build_mission_tools.py` stops the build if that copy differs from `aircraft_pylons.json`.
 
 ## aircraft_views.json
@@ -106,6 +108,7 @@ Table `DCS aircraft type -> rules between stations`, used by the **Loadout Edito
 - **Shape**: `{"<type>": {"r": [...], "x": [...]}, ...}`; each entry is `[sa, [ia...], sb, [ib...]]`, with `sa` and `sb` station numbers as strings (`"5"`) and `ia`, `ib` indexes into `clsids` of [`aircraft_pylons.json`](aircraft_pylons.json). `x` (exclusions): a CLSID of `ia` at `sa` does not go with a CLSID of `ib` at `sb`; `ib` is `null` for "any load" (`sb` must stay empty). `r` (requirements): a CLSID of `ia` at `sa` needs a CLSID of `ib` at `sb`. Each list is sorted by station, then by `ib`, then by `ia`.
 - **Source**: the aircraft definitions of DCS World, `CoreMods/aircraft/<type>/`: the `required` and `forbidden` lists of each payload, which the mission editor applies. [`tools/read_payload_rules.py`](../tools/read_payload_rules.py) reads them (the Lua is run with [lupa](https://pypi.org/project/lupa/), the game API replaced by stubs) and [`tools/gen_loadout_rules.py`](../tools/gen_loadout_rules.py) reduces them to what the editor can use: a rule is kept only for a weapon the station accepts in `aircraft_pylons.json`; a rule that names the same station, a station the type does not have, or a load the editor does not know is dropped, and so is a "forbidden: empty" rule.
 - **Licence**: none added, these are facts read from the game. The aircraft definitions are DCS World files and are not part of this repository.
+- **Order**: the pylons come first, then the rules. The indexes of a rule are indexes into the `clsids` of `aircraft_pylons.json`, which changes whenever that table does: regenerate `aircraft_pylons.json` first, then this file from the same survey of rules.
 - **Regenerate**:
 
   ```
@@ -116,6 +119,25 @@ Table `DCS aircraft type -> rules between stations`, used by the **Loadout Edito
 
   Running it again on the same files rewrites the same bytes.
 - **Copy inside the module**: `modules/dcs_loadout_editor.html` carries the same table between the markers `/* PAYLOAD_GAME_RULES:BEGIN */` and `/* PAYLOAD_GAME_RULES:END */`. `build_mission_tools.py` stops the build if that copy differs from `loadout_rules.json`.
+
+## Radio tables (`RADIO_POSTES` and `RADIO_BANDES`)
+
+Not files of `data/`: the two tables the **Comm Plan Editor** reads for the radios of each aircraft live in the code. `RADIO_POSTES` (the name of each radio, by type and radio number) is the `TABLE` string of [`radio_block.py`](../radio_block.py), whose block is copied identically into `modules/dcs_comm_plan_editor.html`; `RADIO_BANDES` (the bands each radio accepts, by type and radio number, as `[min, max]` pieces in MHz) is an object of `modules/dcs_comm_plan_editor.html`, right after that block.
+
+- **Source**: the survey of the DCS World 2.9.32 mission editor ([`tools/releve_dcs/`](../tools/releve_dcs/)): the `panel_radio` of each type. The values read from the game add no licence.
+- **Regenerate**:
+
+  ```
+  python3 -I tools/gen_radio_tables.py releve_dcs.json reference.csv
+  ```
+
+  `reference.csv` lists the flyable types (`genre;type_dcs;classe_pydcs;epoque`); the perimeter is every row whose `epoque` is not `WWII`, without the JF-17. The generator reads both tables where they stand, rewrites them and puts the block of the Comm Plan Editor back identical to `radio_block.build_block()` (the build checks it). Running it again on the same files rewrites the same bytes.
+- **Rules**:
+  1. A type of the perimeter whose `panel_radio` is not empty is rewritten; every other type (the FC3 aircraft, the A-10A, the WWII types, the JF-17, a type the survey does not know) keeps its lines as they are.
+  2. A rewritten type has one radio per `panel_radio` entry, numbered in the game's order; a radio number past the game's last one is dropped.
+  3. A radio that already has a name keeps it word for word (two names are set by hand: MiG-21Bis `R-832 (VHF/UHF)` and UH-1H `AN/ARC-51 (UHF)`); a new type of a known family takes its family's names (the F-14A-95-GR and F-14BU the F-14B's, the Ka-50 the Ka-50 III's); any other radio takes the game's name, a space, and its band in brackets (`ADF` under 2 MHz, `HF` under 30, `VHF FM` within 30–88, `VHF` within 88–225, `UHF` within 225–400, else `V/UHF`), or the game's name alone when the game gives it no range.
+  4. The bands of a radio are the pieces of the game's `range` as the game gives them, sorted by lower bound, none joined and none rounded; a radio without a `range` has no band.
+  5. One line per type, types in byte order, numbers as short as they go (`399.9`, `100`).
 
 ## airport_names.json
 

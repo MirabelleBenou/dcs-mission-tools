@@ -1,0 +1,578 @@
+{
+ "aircraft": {
+  "F-14B": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game F14 One",
+     "range": {
+      "max": 399.975,
+      "min": 225
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game F14 Two",
+     "range": {
+      "max": 87.975,
+      "min": 30
+     }
+    }
+   ]
+  },
+  "F-14BU": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game BU One",
+     "range": {
+      "max": 399.975,
+      "min": 225
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game BU Two",
+     "range": {
+      "max": 87.975,
+      "min": 30
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Third Radio",
+     "range": {
+      "max": 29.9,
+      "min": 3
+     }
+    }
+   ]
+  },
+  "JF-17": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "JF Game",
+     "range": {
+      "max": 399.995,
+      "min": 30
+     }
+    }
+   ]
+  },
+  "Ka-50": {
+   "category": "helicopter",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game Ka One",
+     "range": {
+      "max": 59.9,
+      "min": 20
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game Ka Two",
+     "range": {
+      "max": 1.75,
+      "min": 0.15
+     }
+    }
+   ]
+  },
+  "Ka-50_3": {
+   "category": "helicopter",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game K One",
+     "range": {
+      "max": 59.9,
+      "min": 20
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game K Two",
+     "range": {
+      "max": 1.75,
+      "min": 0.15
+     }
+    }
+   ]
+  },
+  "MiG-21Bis": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "R-832",
+     "range": [
+      {
+       "max": 140,
+       "min": 118
+      },
+      {
+       "max": 390,
+       "min": 220
+      }
+     ]
+    }
+   ]
+  },
+  "Pylon-Heli": {
+   "category": "helicopter",
+   "display_name": "x",
+   "human_cockpit": true,
+   "pylons": [
+    {
+     "Launchers": [
+      {
+       "CLSID": "{H}",
+       "arg_value": 0
+      }
+     ],
+     "Number": 1
+    }
+   ]
+  },
+  "Pylon-Outside": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "pylons": [
+    {
+     "Launchers": [
+      {
+       "CLSID": "{C}",
+       "arg_value": 0
+      }
+     ],
+     "Number": 1
+    }
+   ]
+  },
+  "Pylon-Plane": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "pylons": [
+    {
+     "Launchers": [
+      {
+       "CLSID": "{B}",
+       "arg_value": 0
+      },
+      {
+       "CLSID": "{A}",
+       "arg_value": 0
+      },
+      {
+       "CLSID": "{B}",
+       "arg_value": 0
+      }
+     ],
+     "Number": 1
+    },
+    {
+     "Launchers": {},
+     "Number": 2
+    },
+    {
+     "Launchers": [
+      {
+       "arg_value": 0
+      }
+     ],
+     "Number": 3
+    },
+    {
+     "Launchers": [
+      {
+       "CLSID": "{C}",
+       "arg_value": 0
+      },
+      {
+       "CLSID": "{D}",
+       "arg_value": 0
+      }
+     ],
+     "Number": 5
+    },
+    {
+     "Launchers": [
+      {
+       "CLSID": "{E}",
+       "arg_value": 0
+      }
+     ],
+     "Number": 4
+    }
+   ]
+  },
+  "Radio-Absent": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true
+  },
+  "Radio-Bands": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Adf",
+     "range": {
+      "max": 1.75,
+      "min": 0.15
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Hf",
+     "range": {
+      "max": 29.9,
+      "min": 3
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "VhfFm",
+     "range": {
+      "max": 88,
+      "min": 30
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Vhf",
+     "range": {
+      "max": 224.999,
+      "min": 88
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Uhf",
+     "range": {
+      "max": 400,
+      "min": 225
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Both",
+     "range": [
+      {
+       "max": 140,
+       "min": 118
+      },
+      {
+       "max": 400,
+       "min": 225
+      }
+     ]
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Edge",
+     "range": {
+      "max": 225,
+      "min": 88
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "NoRange"
+    }
+   ]
+  },
+  "Radio-Kept": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": []
+  },
+  "Radio-Name": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game One",
+     "range": {
+      "max": 136,
+      "min": 118
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game Two",
+     "range": [
+      {
+       "max": 87.975,
+       "min": 30
+      }
+     ]
+    }
+   ]
+  },
+  "Radio-Outside": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Outside Game",
+     "range": {
+      "max": 150,
+      "min": 100
+     }
+    }
+   ]
+  },
+  "Radio-Pieces": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Pieces",
+     "range": [
+      {
+       "max": 155.995,
+       "min": 136
+      },
+      {
+       "max": 135.995,
+       "min": 108
+      },
+      {
+       "max": 87.975,
+       "min": 30
+      }
+     ]
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Whole",
+     "range": {
+      "max": 399.9,
+      "min": 100.0
+     }
+    }
+   ]
+  },
+  "Radio-Trim": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game A",
+     "range": {
+      "max": 399.975,
+      "min": 225
+     }
+    },
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Game B",
+     "range": {
+      "max": 59.9,
+      "min": 20
+     }
+    }
+   ]
+  },
+  "Radio-Wwii": {
+   "category": "plane",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "Wwii Game",
+     "range": {
+      "max": 150,
+      "min": 100
+     }
+    }
+   ]
+  },
+  "UH-1H": {
+   "category": "helicopter",
+   "display_name": "x",
+   "human_cockpit": true,
+   "panel_radio": [
+    {
+     "channels": [
+      {
+       "name": "Channel 0"
+      }
+     ],
+     "name": "AN/ARC-51",
+     "range": {
+      "max": 399.975,
+      "min": 225
+     }
+    }
+   ]
+  }
+ },
+ "dcs_version": "0.0.0.0",
+ "errors": {},
+ "format": "mission-tools-releve/1",
+ "sources": {
+  "weapons": "fixture"
+ },
+ "weapons": {
+  "{A}": {
+   "name": "Game A",
+   "weight": 10
+  },
+  "{C}": {
+   "name": "Game C",
+   "weight": -200.5
+  },
+  "{E}": {
+   "weight": 4
+  },
+  "{G}": {
+   "name": "Game G",
+   "weight": 1
+  },
+  "{H}": {
+   "name": "Game H"
+  }
+ }
+}

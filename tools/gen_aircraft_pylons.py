@@ -4,8 +4,10 @@
 Usage :
     pip download --no-deps pydcs==1.0.0 -d /tmp/pydcs
     python3 -I tools/gen_aircraft_pylons.py /tmp/pydcs/pydcs-1.0.0-py3-none-any.whl
+    python3 -I tools/gen_aircraft_pylons.py /tmp/pydcs/pydcs-1.0.0-py3-none-any.whl --releve <releve_dcs.json> --reference <reference.csv>
 
-Source : les modules dcs/planes.py, dcs/helicopters.py et dcs/weapons_data.py de pydcs 1.0.0 (LGPL-3.0-or-later).
+Source : les modules dcs/planes.py, dcs/helicopters.py et dcs/weapons_data.py de pydcs 1.0.0 (LGPL-3.0-or-later) et,
+avec `--releve`, le relevé de l'éditeur de DCS World (tools/releve_dcs/, lu par tools/read_releve_dcs.py).
 L'argument est la roue (.whl) ou un dossier qui contient ces trois fichiers (dcs/planes.py, dcs/helicopters.py,
 dcs/weapons_data.py). Les fichiers ne sont pas exécutés : ils sont lus comme du texte Python (ast).
 
@@ -17,7 +19,15 @@ Sortie : data/aircraft_pylons.json
 `clsids` est trié, `weights` est au même rang (kg de pydcs, null s'il manque) ; par type, les pylônes sont dans
 l'ordre numérique et, pour chacun, les emports (index dans `clsids`) dans l'ordre de pydcs ; les types sont triés
 par clé. UTF-8, fin de ligne \\n. Bibliothèque standard seulement.
+
+Avec `--releve` (et `--reference`, le CSV des types jouables : `epoque` autre que WWII, moins JF-17) : pour un type du
+périmètre présent au relevé, les pylônes sont ceux du jeu (`pylons[].Number`), seulement ceux qui portent au moins un
+CLSID, chacun avec les CLSID de ses `Launchers` dans l'ordre du jeu (sans doublon, le premier gardé) ; tout autre type
+garde ses pylônes de pydcs. `clsids` reste trié et rassemble tous les CLSID cités ; `weights` : la masse du relevé
+(`weapons[CLSID].weight`, telle quelle, négative comprise) quand il la donne, sinon celle de pydcs, sinon null. Sans
+`--releve`, les octets sont ceux de pydcs seul.
 """
+import argparse
 import ast
 import json
 import os
@@ -27,6 +37,9 @@ import warnings
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gen_radio_tables  # noqa: E402  (le périmètre : scope_types)
+import read_releve_dcs  # noqa: E402  (lecture et contrôle du format du relevé)
 OUT = os.path.join(HERE, '..', 'data', 'aircraft_pylons.json')
 MEMBERS = ('dcs/planes.py', 'dcs/helicopters.py', 'dcs/weapons_data.py')
 PYLON_RE = re.compile(r'^Pylon(\d+)$')
@@ -121,6 +134,50 @@ def extract(plane_sources, weapons):
     return types, masses
 
 
+def game_pylons(entry):
+    """Les pylônes du jeu pour un type du relevé : {Number: [CLSID, ...]}, seulement ceux qui portent au moins un CLSID,
+    les CLSID dans l'ordre du jeu, sans doublon (le premier gardé). Une table `Launchers` vide est écrite en objet
+    par l'exporteur : elle n'a pas de CLSID."""
+    out = {}
+    pylons = entry.get('pylons')
+    for p in pylons if isinstance(pylons, list) else []:
+        if not isinstance(p, dict) or isinstance(p.get('Number'), bool) or not isinstance(p.get('Number'), int):
+            continue
+        launchers = p.get('Launchers')
+        lst = []
+        for la in launchers if isinstance(launchers, list) else []:
+            c = la.get('CLSID') if isinstance(la, dict) else None
+            if isinstance(c, str) and c not in lst:
+                lst.append(c)
+        if lst:
+            out[p['Number']] = lst
+    return out
+
+
+def apply_releve(types, masses, releve, scope, pydcs_weights):
+    """Remplace les pylônes des types du périmètre présents au relevé par ceux du jeu, puis rend (types, masses) :
+    les CLSID cités par les types finals, chacun avec sa masse (relevé, sinon pydcs, sinon None).
+    `pydcs_weights` : clsid -> masse de pydcs (toute la table Weapons, cités ou non)."""
+    aircraft = releve.get('aircraft') if isinstance(releve.get('aircraft'), dict) else {}
+    weapons = releve.get('weapons') if isinstance(releve.get('weapons'), dict) else {}
+    types = dict(types)
+    for t in scope:
+        entry = aircraft.get(t)
+        if not isinstance(entry, dict):
+            continue
+        pylons = game_pylons(entry)
+        if pylons:
+            types[t] = pylons
+    cited = {c for pyl in types.values() for lst in pyl.values() for c in lst}
+    out = {}
+    for c in cited:
+        w = weapons.get(c, {}).get('weight') if isinstance(weapons.get(c), dict) else None
+        if isinstance(w, bool) or not isinstance(w, (int, float)):
+            w = pydcs_weights.get(c, masses.get(c))
+        out[c] = w
+    return types, out
+
+
 def render(types, masses):
     clsids = sorted(masses)
     index = {c: i for i, c in enumerate(clsids)}
@@ -139,14 +196,32 @@ def render(types, masses):
     return '\n'.join(out)
 
 
+def parse_args(argv):
+    ap = argparse.ArgumentParser(prog='gen_aircraft_pylons.py', add_help=False,
+                                 usage='gen_aircraft_pylons.py <pydcs.whl | dossier> [--releve <releve_dcs.json> --reference <reference.csv>]')
+    ap.add_argument('source')
+    ap.add_argument('--releve')
+    ap.add_argument('--reference')
+    args = ap.parse_args(argv)
+    if (args.releve is None) != (args.reference is None):
+        ap.error('--releve et --reference vont ensemble')
+    return args
+
+
 def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    planes, helis, wsrc = read_sources(sys.argv[1])
+    args = parse_args(sys.argv[1:])
+    planes, helis, wsrc = read_sources(args.source)
     weapons = weapons_table(wsrc)
     types, masses = extract((planes, helis), weapons)
     if not types:
-        sys.exit('Aucun type trouvé dans ' + sys.argv[1])
+        sys.exit('Aucun type trouvé dans ' + args.source)
+    if args.releve is not None:
+        try:
+            releve = read_releve_dcs.read(args.releve)
+        except ValueError as e:
+            sys.exit('[ERREUR] ' + str(e))
+        scope = gen_radio_tables.scope_types(args.reference)
+        types, masses = apply_releve(types, masses, releve, scope, {c: w for c, w in weapons.values()})
     with open(OUT, 'w', encoding='utf-8', newline='\n') as fh:
         fh.write(render(types, masses))
     print('%d types, %d emports -> %s' % (len(types), len(masses), os.path.normpath(OUT)))
