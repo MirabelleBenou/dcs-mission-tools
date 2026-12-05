@@ -315,8 +315,9 @@ def decoded(text):
 def test_pylons_of_a_type_of_the_scope_are_the_games(pydcs):
     types, masses = pylons_of(pydcs, True)
     types2, _, _ = decoded(gen_aircraft_pylons.render(types, masses))
-    # station 1 : l'ordre du jeu (B avant A), sans le doublon ; 2 (Launchers vide) et 3 (sans CLSID) écartées ; 4 et 5 nouvelles
-    assert types2['Pylon-Plane'] == {'1': ['{B}', '{A}'], '4': ['{E}'], '5': ['{C}', '{D}']}
+    # station 1 : l'ordre du jeu (A), sans le doublon ; 2 (Launchers vide) et 3 (sans CLSID) écartées ; 4 et 5 nouvelles ;
+    # {B} et {D}, cités par le jeu et absents de `weapons` du relevé, ne sont pas gardés
+    assert types2['Pylon-Plane'] == {'1': ['{A}'], '4': ['{E}'], '5': ['{C}']}
     assert types2['Pylon-Heli'] == {'1': ['{H}']}            # un type du jeu que pydcs n'a pas
 
 
@@ -333,19 +334,27 @@ def test_clsids_are_sorted_and_hold_every_cited_clsid(pydcs):
     out, w, cl = decoded(gen_aircraft_pylons.render(types, masses))
     assert cl == sorted(cl)
     assert cl == ['{A}', '{B}', '{C}', '{D}', '{E}', '{F}', '{H}']
-    assert set(cl) == {c for m in out.values() for v in m.values() for c in v}
+    off = {cl[i] for i in json.loads(gen_aircraft_pylons.render(types, masses))['offMenu']}
+    assert set(cl) == {c for m in out.values() for v in m.values() for c in v} | off
 
 
 def test_weight_from_the_survey_then_pydcs_then_null(pydcs):
     types, masses = pylons_of(pydcs, True)
     _, w, _ = decoded(gen_aircraft_pylons.render(types, masses))
     assert w['{A}'] == 10          # le relevé l'emporte sur pydcs (7)
-    assert w['{B}'] == 5           # absent du relevé : pydcs
     assert w['{C}'] == -200.5      # négative, telle quelle
     assert w['{E}'] == 4           # le relevé donne une masse (sans nom) : elle l'emporte sur pydcs (3)
-    assert w['{D}'] is None        # ni l'un ni l'autre
+    assert w['{B}'] == 0           # hors menu (cité par le jeu, absent de la table des armes du relevé) : 0
+    assert w['{D}'] == 0           # idem
     assert w['{F}'] is None        # pydcs sans masse, relevé muet
     assert w['{H}'] is None        # nommée au relevé, sans masse
+
+
+def test_off_menu_lists_the_game_clsids_missing_from_the_weapons_table(pydcs):
+    types, masses = pylons_of(pydcs, True)
+    d = json.loads(gen_aircraft_pylons.render(types, masses))
+    assert d['offMenu'] == sorted(d['clsids'].index(c) for c in ('{B}', '{D}'))
+    assert list(d) == ['clsids', 'weights', 'offMenu', 'types']
 
 
 def test_without_releve_the_bytes_are_pydcs_alone(pydcs, tmp_path, monkeypatch):

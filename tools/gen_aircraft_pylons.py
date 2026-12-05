@@ -198,7 +198,7 @@ def render(types, masses):
     cited = {c for pyl in types.values() for lst in pyl.values() for c in lst}
     off = [i for i, c in enumerate(clsids) if c not in cited]
     if off:
-        out.append('],\n"offMenu":[%s],\n"types":{' % ','.join(str(i) for i in off))
+        out.append('],\n"offMenu":[%s\n],\n"types":{' % ','.join(str(i) for i in off))
     else:
         out.append('],\n"types":{')
     rows = []
