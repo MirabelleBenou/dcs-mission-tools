@@ -202,6 +202,7 @@
    "human_cockpit": true,
    "pylons": [
     {
+     "DisplayName": "Z",
      "Launchers": [
       {
        "CLSID": "{C}",
@@ -218,6 +219,7 @@
    "human_cockpit": true,
    "pylons": [
     {
+     "DisplayName": "1L",
      "Launchers": [
       {
        "CLSID": "{B}",
@@ -235,6 +237,7 @@
      "Number": 1
     },
     {
+     "DisplayName": "2L",
      "Launchers": {},
      "Number": 2
     },
@@ -247,6 +250,7 @@
      "Number": 3
     },
     {
+     "DisplayName": "",
      "Launchers": [
       {
        "CLSID": "{C}",
@@ -260,6 +264,7 @@
      "Number": 5
     },
     {
+     "DisplayName": "4",
      "Launchers": [
       {
        "CLSID": "{E}",

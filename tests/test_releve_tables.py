@@ -357,6 +357,22 @@ def test_off_menu_lists_the_game_clsids_missing_from_the_weapons_table(pydcs):
     assert list(d) == ['clsids', 'weights', 'offMenu', 'types']
 
 
+def test_labels_are_the_editor_column_names(pydcs):
+    types, _ = pylons_of(pydcs, True)
+    releve = read_releve_dcs.read(str(RELEVE))
+    scope = radio.scope_types(str(REFERENCE))
+    # 1 : "1L" ; 2 n'est plus une station ; 4 est son propre numéro ; 5 est vide ; Pylon-Outside est hors périmètre
+    assert gen_aircraft_pylons.game_labels(types, releve, scope) == {'Pylon-Plane': {1: '1L'}}
+
+
+def test_render_writes_labels_between_off_menu_and_types(pydcs):
+    types, masses = pylons_of(pydcs, True)
+    text = gen_aircraft_pylons.render(types, masses, {'Pylon-Plane': {1: '1L'}})
+    assert list(json.loads(text)) == ['clsids', 'weights', 'offMenu', 'labels', 'types']
+    assert '\n],\n"labels":{\n"Pylon-Plane":{"1":"1L"}\n},\n"types":{\n' in text
+    assert gen_aircraft_pylons.render(types, masses, {}) == gen_aircraft_pylons.render(types, masses)
+
+
 def test_without_releve_the_bytes_are_pydcs_alone(pydcs, tmp_path, monkeypatch):
     out = tmp_path / 'p.json'
     monkeypatch.setattr(gen_aircraft_pylons, 'OUT', str(out))

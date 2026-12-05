@@ -15,7 +15,7 @@ Chaque classe d'appareil qui déclare un `id` et au moins une classe `PylonN` do
 `PylonN` est un couple (N, Weapons.X) et Weapons.X, dans weapons_data.py, donne le CLSID et la masse (kg).
 
 Sortie : data/aircraft_pylons.json
-    {"clsids": [...], "weights": [...], "offMenu": [index, ...], "types": {"<id>": {"<N>": [index, ...]}}}
+    {"clsids": [...], "weights": [...], "offMenu": [index, ...], "labels": {"<id>": {"<N>": "<nom>"}}, "types": {"<id>": {"<N>": [index, ...]}}}
 `clsids` est trié, `weights` est au même rang (kg de pydcs, null s'il manque) ; `offMenu` (écrit seulement s'il a un index) : les index de `clsids` cités par aucune station. Par type, les pylônes sont dans
 l'ordre numérique et, pour chacun, les emports (index dans `clsids`) dans l'ordre de pydcs ; les types sont triés
 par clé. UTF-8, fin de ligne \\n. Bibliothèque standard seulement.
@@ -27,6 +27,8 @@ que les CLSID présents dans `weapons` du relevé (les autres, cités par aucune
 et une station vidée disparaît ; tout autre type garde ses pylônes de pydcs. `clsids` reste trié et rassemble tous les CLSID cités ; `weights` : la masse du relevé
 (`weapons[CLSID].weight`, telle quelle, négative comprise) quand il la donne, sinon celle de pydcs, sinon null. Sans
 `--releve`, les octets sont ceux de pydcs seul.
+`labels` (avec `--releve` et écrit seulement s'il a une entrée) : le nom de colonne de l'éditeur de DCS, `pylons[].DisplayName`,
+d'une station de la table qui en a un, non vide et autre que son numéro.
 """
 import argparse
 import ast
@@ -187,7 +189,32 @@ def apply_releve(types, masses, releve, scope, pydcs_weights):
     return types, out
 
 
-def render(types, masses):
+def game_labels(types, releve, scope):
+    """Le nom de colonne de l'éditeur de DCS (`DisplayName`) des stations de la table qui en ont un, non vide et autre
+    que leur numéro, pour les types du périmètre présents au relevé : {type: {Number: nom}}, sans type vide."""
+    aircraft = releve.get('aircraft') if isinstance(releve.get('aircraft'), dict) else {}
+    out = {}
+    for t in scope:
+        entry = aircraft.get(t)
+        if not isinstance(entry, dict) or t not in types:
+            continue
+        pylons = entry.get('pylons')
+        names = {}
+        for p in pylons if isinstance(pylons, list) else []:
+            if not isinstance(p, dict):
+                continue
+            n = p.get('Number')
+            if isinstance(n, bool) or not isinstance(n, int) or n not in types[t]:
+                continue
+            d = p.get('DisplayName')
+            if isinstance(d, str) and d and d != str(n):
+                names[n] = d
+        if names:
+            out[t] = names
+    return out
+
+
+def render(types, masses, labels=None):
     clsids = sorted(masses)
     index = {c: i for i, c in enumerate(clsids)}
     j = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
@@ -197,10 +224,14 @@ def render(types, masses):
     out.append(',\n'.join(j(masses[c]) for c in clsids))
     cited = {c for pyl in types.values() for lst in pyl.values() for c in lst}
     off = [i for i, c in enumerate(clsids) if c not in cited]
-    if off:
-        out.append('],\n"offMenu":[%s\n],\n"types":{' % ','.join(str(i) for i in off))
+    tail = '],\n"offMenu":[%s\n],' % ','.join(str(i) for i in off) if off else '],'
+    if labels:
+        out.append(tail + '\n"labels":{')
+        out.append(',\n'.join('%s:{%s}' % (j(t), ','.join('%s:%s' % (j(str(n)), j(labels[t][n]))
+                                                           for n in sorted(labels[t]))) for t in sorted(labels)))
+        out.append('},\n"types":{')
     else:
-        out.append('],\n"types":{')
+        out.append(tail + '\n"types":{')
     rows = []
     for tid in sorted(types):
         body = ','.join('%s:%s' % (j(str(n)), j([index[c] for c in types[tid][n]])) for n in sorted(types[tid]))
@@ -227,6 +258,7 @@ def main():
     planes, helis, wsrc = read_sources(args.source)
     weapons = weapons_table(wsrc)
     types, masses = extract((planes, helis), weapons)
+    labels = None
     if not types:
         sys.exit('Aucun type trouvé dans ' + args.source)
     if args.releve is not None:
@@ -236,8 +268,9 @@ def main():
             sys.exit('[ERREUR] ' + str(e))
         scope = gen_radio_tables.scope_types(args.reference)
         types, masses = apply_releve(types, masses, releve, scope, {c: w for c, w in weapons.values()})
+        labels = game_labels(types, releve, scope)
     with open(OUT, 'w', encoding='utf-8', newline='\n') as fh:
-        fh.write(render(types, masses))
+        fh.write(render(types, masses, labels))
     print('%d types, %d emports -> %s' % (len(types), len(masses), os.path.normpath(OUT)))
 
 
