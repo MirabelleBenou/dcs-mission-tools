@@ -15,15 +15,16 @@ Chaque classe d'appareil qui déclare un `id` et au moins une classe `PylonN` do
 `PylonN` est un couple (N, Weapons.X) et Weapons.X, dans weapons_data.py, donne le CLSID et la masse (kg).
 
 Sortie : data/aircraft_pylons.json
-    {"clsids": [...], "weights": [...], "types": {"<id>": {"<N>": [index, ...]}}}
-`clsids` est trié, `weights` est au même rang (kg de pydcs, null s'il manque) ; par type, les pylônes sont dans
+    {"clsids": [...], "weights": [...], "offMenu": [index, ...], "types": {"<id>": {"<N>": [index, ...]}}}
+`clsids` est trié, `weights` est au même rang (kg de pydcs, null s'il manque) ; `offMenu` (écrit seulement s'il a un index) : les index de `clsids` cités par aucune station. Par type, les pylônes sont dans
 l'ordre numérique et, pour chacun, les emports (index dans `clsids`) dans l'ordre de pydcs ; les types sont triés
 par clé. UTF-8, fin de ligne \\n. Bibliothèque standard seulement.
 
 Avec `--releve` (et `--reference`, le CSV des types jouables : `epoque` autre que WWII, moins JF-17) : pour un type du
 périmètre présent au relevé, les pylônes sont ceux du jeu (`pylons[].Number`), seulement ceux qui portent au moins un
-CLSID, chacun avec les CLSID de ses `Launchers` dans l'ordre du jeu (sans doublon, le premier gardé) ; tout autre type
-garde ses pylônes de pydcs. `clsids` reste trié et rassemble tous les CLSID cités ; `weights` : la masse du relevé
+CLSID, chacun avec les CLSID de ses `Launchers` dans l'ordre du jeu (sans doublon, le premier gardé) ; une station ne garde
+que les CLSID présents dans `weapons` du relevé (les autres, cités par aucune station finale, sont hors menu, de masse 0)
+et une station vidée disparaît ; tout autre type garde ses pylônes de pydcs. `clsids` reste trié et rassemble tous les CLSID cités ; `weights` : la masse du relevé
 (`weapons[CLSID].weight`, telle quelle, négative comprise) quand il la donne, sinon celle de pydcs, sinon null. Sans
 `--releve`, les octets sont ceux de pydcs seul.
 """
@@ -161,11 +162,17 @@ def apply_releve(types, masses, releve, scope, pydcs_weights):
     aircraft = releve.get('aircraft') if isinstance(releve.get('aircraft'), dict) else {}
     weapons = releve.get('weapons') if isinstance(releve.get('weapons'), dict) else {}
     types = dict(types)
+    dropped = set()
     for t in scope:
         entry = aircraft.get(t)
         if not isinstance(entry, dict):
             continue
-        pylons = game_pylons(entry)
+        pylons = {}
+        for n, lst in game_pylons(entry).items():
+            kept = [c for c in lst if c in weapons]
+            dropped.update(c for c in lst if c not in weapons)
+            if kept:
+                pylons[n] = kept
         if pylons:
             types[t] = pylons
     cited = {c for pyl in types.values() for lst in pyl.values() for c in lst}
@@ -175,6 +182,8 @@ def apply_releve(types, masses, releve, scope, pydcs_weights):
         if isinstance(w, bool) or not isinstance(w, (int, float)):
             w = pydcs_weights.get(c, masses.get(c))
         out[c] = w
+    for c in dropped - cited:   # hors menu : cités par le jeu sur un pylône, absents de sa table des armes
+        out[c] = 0
     return types, out
 
 
@@ -186,7 +195,12 @@ def render(types, masses):
     out.append(',\n'.join(j(c) for c in clsids))
     out.append('],\n"weights":[')
     out.append(',\n'.join(j(masses[c]) for c in clsids))
-    out.append('],\n"types":{')
+    cited = {c for pyl in types.values() for lst in pyl.values() for c in lst}
+    off = [i for i, c in enumerate(clsids) if c not in cited]
+    if off:
+        out.append('],\n"offMenu":[%s],\n"types":{' % ','.join(str(i) for i in off))
+    else:
+        out.append('],\n"types":{')
     rows = []
     for tid in sorted(types):
         body = ','.join('%s:%s' % (j(str(n)), j([index[c] for c in types[tid][n]])) for n in sorted(types[tid]))
