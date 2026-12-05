@@ -582,7 +582,7 @@
     }
     .cmp-num {
       position: absolute; transform: translate(-50%, 8px); font: 600 10px var(--font-mono); line-height: 15px;
-      color: var(--accent); background: var(--cmp-strip); border: 1px solid var(--accent); border-radius: 3px; padding: 0 3px;
+      color: var(--accent); background: var(--cmp-strip); border: 1px solid var(--accent); border-radius: 3px; padding: 0 3px; white-space: nowrap;
     }
     #cmp-leads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
     #cmp-leads path { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 5 4; opacity: 0.9; }
@@ -594,13 +594,13 @@
       width: min(104px, calc(100% / var(--n) - 6px)); height: 46px; padding: 4px 6px;
       border: 1px solid var(--border); border-radius: 4px; background: var(--surface-2); cursor: pointer; overflow: hidden;
     }
-    .cmp-st .n { display: block; font: 600 11px var(--font-mono); color: var(--text-dim); }
+    .cmp-st .n { display: block; font: 600 11px var(--font-mono); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cmp-st .w { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
     .cmp-st.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-dim); }
     .cmp-st.sel .n { color: var(--accent); }
     .cmp-st:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
     .cmp-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; padding: 14px 20px; }
-    .cmp-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 64px 64px; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; }
+    .cmp-row { display: grid; grid-template-columns: max(28px, calc(var(--sn, 2) * 8px + 2px)) minmax(0, 1fr) 64px 64px; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; }
     .cmp-row.sel { background: var(--accent-dim); }
     .cmp-row .sn { font: 600 13px var(--font-mono); color: var(--text-dim); }
     .cmp-row.sel .sn { color: var(--accent); }
@@ -609,7 +609,7 @@
     .cmp-row .cmp-nomirror[hidden] { display: none; }
     .cmp-row .cmp-oneof, .cmp-row .cmp-rule { grid-column: 2 / -1; font-size: 12px; color: var(--warn); overflow-wrap: anywhere; }
     .cmp-row .cmp-oneof[hidden] { display: none; }
-    .cmp-row .pair { font: 12px var(--font-mono); color: var(--text-dim); }
+    .cmp-row .pair { font: 12px var(--font-mono); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cmp-row .cmp-kg { text-align: right; font: 13px var(--font-mono); color: var(--text-2); white-space: nowrap; }
     .cmp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; padding: 12px 20px; border-top: 1px solid var(--border); }
     .cmp-foot label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
@@ -635,7 +635,7 @@
     /* Téléphone (≤ 560 px) : chaque station sur deux rangées. 1re : son numéro, la station symétrique (↔) et la masse ;
        2e : sa liste, sur toute la largeur, dont le nom de l'arme passe à la ligne au lieu d'être coupé. */
     @media (max-width: 560px) {
-      .cmp-row { grid-template-columns: 28px minmax(0, 1fr) auto; row-gap: 4px; }
+      .cmp-row { grid-template-columns: max(28px, calc(var(--sn, 2) * 8px + 2px)) minmax(0, 1fr) auto; row-gap: 4px; }
       .cmp-row .sn { grid-column: 1; grid-row: 1; }
       .cmp-row .pair { grid-column: 2; grid-row: 1; }
       .cmp-row .cmp-kg { grid-column: 3; grid-row: 1; }
@@ -982,10 +982,10 @@ const I18N = {
     'rule.mi24-s8':                'seules les S-8 resteraient utilisables',
     'rule.mi24-s13':               'seules les S-13 resteraient utilisables',
     'rule.mi24-r60':               'seules les R-60 resteraient utilisables',
-    'rule.mi24-atgm':              'seuls les missiles des stations 2 et 5 resteraient utilisables',
+    'rule.mi24-atgm':              'seuls les missiles des stations 1 et 4 resteraient utilisables',
     'rule.mi24-r60-asym':          'emport asymétrique : seules les R-60 resteraient utilisables (Symétrique pose les deux côtés)',
-    'rule.mi24-atgm-asym':         'emport asymétrique : seuls les missiles des stations 2 et 5 resteraient utilisables (Symétrique pose les deux côtés)',
-    'rule.mi24-bombs':             'les bombes des stations 3 et 4 ne se largueraient pas',
+    'rule.mi24-atgm-asym':         'emport asymétrique : seuls les missiles des stations 1 et 4 resteraient utilisables (Symétrique pose les deux côtés)',
+    'rule.mi24-bombs':             'les bombes des stations 2 et 3 ne se largueraient pas',
     'w.left':                      '(gauche)',
     'w.right':                     '(droite)',
     'cmp.mass':                    'Masse des emports :',
@@ -1193,10 +1193,10 @@ const I18N = {
     'rule.mi24-s8':                'only the S-8 rockets would remain usable',
     'rule.mi24-s13':               'only the S-13 rockets would remain usable',
     'rule.mi24-r60':               'only the R-60 missiles would remain usable',
-    'rule.mi24-atgm':              'only the missiles on stations 2 and 5 would remain usable',
+    'rule.mi24-atgm':              'only the missiles on stations 1 and 4 would remain usable',
     'rule.mi24-r60-asym':          'asymmetric loadout: only the R-60 missiles would remain usable (Symmetric fits both sides)',
-    'rule.mi24-atgm-asym':         'asymmetric loadout: only the missiles on stations 2 and 5 would remain usable (Symmetric fits both sides)',
-    'rule.mi24-bombs':             'the bombs on stations 3 and 4 would not release',
+    'rule.mi24-atgm-asym':         'asymmetric loadout: only the missiles on stations 1 and 4 would remain usable (Symmetric fits both sides)',
+    'rule.mi24-bombs':             'the bombs on stations 2 and 3 would not release',
     'w.left':                      '(left)',
     'w.right':                     '(right)',
     'cmp.mass':                    'Loadout weight:',
@@ -7694,6 +7694,36 @@ const AIRCRAFT_PYLONS = {"clsids":[
 ],
 "offMenu":[159,250,355,459,473,823,1188,1537,1538,1541,1545
 ],
+"labels":{
+"AH-64D_BLK_II":{"5":"IAFS","6":"MMA"},
+"AV8BNA":{"4":"4A","5":"4B","6":"5","7":"6","8":"7"},
+"C-130J-30":{"1":"Left Inner","2":"Right Inner","3":"Rear"},
+"CH-47Fbl1":{"1":"L MG","2":"R MG","3":"Aft MG"},
+"F-100D":{"8":"CAM","9":"SMK","10":"ZELL"},
+"F-14A-135-GR":{"1":"1A","2":"1B","3":"2","4":"3","5":"4","6":"5","7":"6","8":"7","9":"8B","10":"8A"},
+"F-14A-135-GR-Early":{"1":"1A","2":"1B","3":"2","4":"3","5":"4","6":"5","7":"6","8":"7","9":"8B","10":"8A"},
+"F-14A-95-GR":{"1":"1A","2":"1B","4":"3","5":"4","6":"5","7":"6","9":"8B","10":"8A"},
+"F-14B":{"1":"1A","2":"1B","3":"2","4":"3","5":"4","6":"5","7":"6","8":"7","9":"8B","10":"8A"},
+"F-14BU":{"1":"1A","2":"1B","3":"2","4":"3","5":"4","6":"5","7":"6","8":"7","9":"8B","10":"8A"},
+"F-15ESE":{"1":"2A","3":"2B","4":"L-CFT","5":"3C","6":"4C","7":"TGP","8":"5","9":"NVP","10":"6C","11":"7C","12":"R-CFT","13":"8A","14":"8","15":"8B"},
+"F-16C_50":{"10":"5L","11":"5R","12":"SMK"},
+"F-4E-45MC":{"2":"2L","3":"2","4":"2R","5":"3","6":"4","7":"5","8":"6","9":"7","10":"8L","11":"8","12":"8R","13":"9","14":"CMS"},
+"F-5E-3":{"8":"SMK"},
+"FA-18C_hornet":{"10":"SMK"},
+"Ka-50_3":{"5":"AAM L","6":"AAM R"},
+"L-39C":{"2":"SMK","3":"2"},
+"L-39ZA":{"3":"SMK","4":"3","5":"4"},
+"MB-339A":{"1":"TT","2":"1","3":"2","4":"3","7":"4","8":"5","9":"6","10":"TT"},
+"MB-339APAN":{"1":"TT","2":"1","3":"2","4":"3","5":"Colour","6":"White","7":"4","8":"5","9":"6","10":"TT"},
+"Mi-24P":{"1":"MSL","2":"1","3":"2","4":"3","5":"4","6":"MSL","7":"L MG","8":"R MG"},
+"Mi-8MT":{"7":"L MG","8":"R MG"},
+"MiG-29 Fulcrum":{"1":"5","2":"3","3":"1","4":"7","5":"2","6":"4","7":"6"},
+"OH58D":{"1":"Left","2":"Dash L","3":"Dash C","4":"Dash R","5":"Right"},
+"SA342L":{"3":"FAS","4":"IR","5":"ANT","6":"R SMK","7":"L SMK"},
+"SA342M":{"3":"FAS","4":"IR","5":"ANT","6":"R SMK","7":"L SMK"},
+"SA342Minigun":{"3":"FAS","4":"IR","5":"ANT","6":"R SMK","7":"L SMK"},
+"Yak-52":{"1":"SMK"}
+},
 "types":{
 "A-10A":{"1":[122,116,124,123,802,118,276,327,3,369,370,371,372,373,374,1573,679,497,496,306,492,126,401],"2":[492,675,1573,679,497,496,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,306,401],"3":[322,291,148,149,812,166,800,168,381,492,1573,679,497,496,10,313,551,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,306,401],"4":[492,381,1573,679,497,496,10,313,551,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,103,306,401],"5":[492,381,1573,679,497,496,10,306,401],"6":[492,381,1573,679,497,496,10,103,306,401],"7":[492,381,1573,679,497,496,10,306,401],"8":[492,381,1573,679,497,496,10,313,551,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,103,306,401],"9":[322,291,148,149,813,167,800,168,381,492,1573,679,497,496,10,313,551,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,306,401],"10":[492,675,1573,679,497,496,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,306,401],"11":[122,117,124,123,802,119,276,327,3,369,370,371,372,373,374,1573,679,497,496,306,492,127,401]},
 "A-10C":{"1":[802,492,118,115,125,120,327,369,370,371,372,373,374,803,497,498,496,1573,679,3,4,306,126,122,116],"2":[492,367,803,497,496,1573,679,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,306,498,675],"3":[322,164,812,800,291,381,492,313,634,629,803,497,496,1573,679,305,896,895,897,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,290,359,665,315,670,368,298,811,160,161,162,155,156,163,157,158,619,621,623,611,613,625,615,617,603,605,607,595,597,609,599,601,180,12,10,149,148,165,166,168,152,153,154,151,11,630,627,306,681,680,498,675,551,632,628,558,556,555],"4":[492,381,103,803,497,496,1573,305,896,895,897,679,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,290,359,665,315,670,368,298,811,160,161,162,155,156,163,157,158,619,621,623,611,613,625,615,617,603,605,607,595,597,609,599,601,180,12,10,11,630,627,306,681,680,498,551,632,628,313,634,629],"5":[492,381,803,497,496,1573,305,896,895,897,679,180,12,10,306,681,680,498,313,634,629,551,632,628],"6":[492,381,803,497,496,1573,305,679,180,12,10,306,498,103],"7":[492,381,803,497,496,1573,305,896,895,897,679,180,12,10,306,681,680,498,313,635,629,551,633,628],"8":[492,381,103,803,497,496,1573,305,896,895,897,679,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,290,359,665,315,670,368,298,811,160,161,162,155,156,163,157,158,620,622,624,612,614,626,616,618,604,606,608,596,598,610,600,602,180,12,10,11,631,627,306,681,680,498,551,633,628,313,635,629],"9":[322,164,813,800,291,381,492,313,635,629,803,497,496,1573,305,896,895,897,679,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,290,359,665,315,670,368,298,811,160,161,162,155,156,163,157,158,620,622,624,612,614,626,616,618,604,606,608,596,598,610,600,602,180,12,10,149,148,165,167,168,152,153,154,151,11,631,627,306,681,680,498,675,551,633,628,558,557,555],"10":[492,675,367,803,497,496,1573,679,875,244,317,365,303,249,316,230,786,269,248,321,256,804,801,328,306,498],"11":[802,369,370,371,372,373,374,327,803,497,496,1573,492,679,498,306,119,115,3,4,125,121,127,122,117]},
@@ -13555,7 +13585,7 @@ function renderPanel() {
     const py = (e.source.pylons && typeof e.source.pylons === 'object') ? e.source.pylons : {};
     const keys = Object.keys(py).sort((a, b) => Number(a) - Number(b));
     const pyl = keys.length
-      ? keys.map(k => '<div><span class="pn">' + escHtml(k) + ' — </span>' + escHtml(py[k] && py[k].CLSID !== undefined ? weaponLabel(type, py[k].CLSID) : '?') + '</div>').join('')
+      ? keys.map(k => '<div><span class="pn">' + escHtml(stationLabel(type, k)) + ' — </span>' + escHtml(py[k] && py[k].CLSID !== undefined ? weaponLabel(type, py[k].CLSID) : '?') + '</div>').join('')
       : '<div class="none">' + escHtml(t('panel.noPylons')) + '</div>';
     const chosen = UI_STATE.choice.loadout === e.letter;
     html += '<div class="ld-card' + (chosen ? ' chosen' : '') + '" data-letter="' + escHtml(e.letter) + '" role="button" tabindex="0" aria-pressed="' + chosen + '">' +
@@ -13879,6 +13909,11 @@ function cmpSmall() { return CMP.mq ? CMP.mq.matches : window.innerWidth <= 768;
 const cmpHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const cmpIdx = new Map(AIRCRAFT_PYLONS.clsids.map((c, i) => [c, i]));
 const cmpOffMenu = new Set(AIRCRAFT_PYLONS.offMenu || []);
+// Le nom de la station comme l'éditeur de DCS la titre (AIRCRAFT_PYLONS.labels), sinon son numéro ; les données restent au numéro
+function stationLabel(type, n) {
+  const l = AIRCRAFT_PYLONS.labels;
+  return (l && cmpHas(l, type) && cmpHas(l[type], String(n))) ? l[type][String(n)] : String(n);
+}
 
 // Pylônes d'un type : [{ n, allowed: [CLSID…] }] dans l'ordre numérique ; null si la table ne connaît pas le type.
 function cmpPylonsOf(type) {
@@ -14077,7 +14112,7 @@ function cmpBuild() {
     if (small) {
       for (const k of ks) {
         const s = view.stations[k];
-        h += '<span class="cmp-num" data-st="' + escHtml(k) + '" style="left:' + (s.x / W * 100).toFixed(2) + '%;top:' + (s.y / H * 100).toFixed(2) + '%">' + escHtml(k) + '</span>';
+        h += '<span class="cmp-num" data-st="' + escHtml(k) + '" style="left:' + (s.x / W * 100).toFixed(2) + '%;top:' + (s.y / H * 100).toFixed(2) + '%">' + escHtml(stationLabel(CMP.type, k)) + '</span>';
       }
     }
     h += '</div><div class="cmp-credit">' + escHtml(t('cmp.credit')) + '</div></div>';
@@ -14085,13 +14120,14 @@ function cmpBuild() {
       h += '<svg id="cmp-leads" aria-hidden="true"></svg><div class="cmp-strip" style="--n:' + ks.length + '">';
       ks.forEach((k, i) => {
         h += '<div class="cmp-st" data-st="' + escHtml(k) + '" role="button" tabindex="0" style="left:' + ((i + 0.5) / ks.length * 100).toFixed(3) + '%">' +
-          '<span class="n">' + escHtml(k) + '</span><span class="w"></span></div>';
+          '<span class="n">' + escHtml(stationLabel(CMP.type, k)) + '</span><span class="w"></span></div>';
       });
       h += '</div>';
     }
     h += '</div>';
   }
-  h += '<div class="cmp-list" id="cmp-list">';
+  const snLen = Math.max(0, ...CMP.pyl.map(x => stationLabel(CMP.type, x.n).length));
+  h += '<div class="cmp-list" id="cmp-list"' + (snLen > 3 ? ' style="--sn:' + snLen + '"' : '') + '>';
   for (const { n, allowed } of CMP.pyl) {
     let opts = '';
     const s0 = CMP.start[n];
@@ -14101,9 +14137,9 @@ function cmpBuild() {
     opts += '<option value="">' + escHtml(t('cmp.none')) + '</option>';
     for (const c of allowed) opts += '<option value="' + escHtml(c) + '">' + escHtml(weaponLabel(CMP.type, c)) + '</option>';
     const p = (view && cmpHas(CMP.pairs, n)) ? CMP.pairs[n] : null;
-    h += '<div class="cmp-row" data-st="' + escHtml(n) + '"><span class="sn">' + escHtml(n) + '</span>' +
-      '<select class="cmp-sel" data-st="' + escHtml(n) + '" aria-label="' + escHtml(n) + '">' + opts + '</select>' +
-      '<span class="pair">' + (p !== null ? '↔ ' + escHtml(p) : '') + '</span><span class="cmp-kg"></span>' +
+    h += '<div class="cmp-row" data-st="' + escHtml(n) + '"><span class="sn">' + escHtml(stationLabel(CMP.type, n)) + '</span>' +
+      '<select class="cmp-sel" data-st="' + escHtml(n) + '" aria-label="' + escHtml(stationLabel(CMP.type, n)) + '">' + opts + '</select>' +
+      '<span class="pair"' + (p !== null && stationLabel(CMP.type, p) !== String(p) ? ' title="' + escHtml('↔ ' + stationLabel(CMP.type, p)) + '"' : '') + '>' + (p !== null ? '↔ ' + escHtml(stationLabel(CMP.type, p)) : '') + '</span><span class="cmp-kg"></span>' +
       '<span class="cmp-nomirror" hidden></span><span class="cmp-oneof" hidden></span></div>';
   }
   h += '</div><div class="cmp-foot">' +
@@ -14143,7 +14179,7 @@ function cmpStaggerNums() {
 }
 
 // Incompatibilités et exigences d'emport (PAYLOAD_RULES, PAYLOAD_GAME_RULES) : les stations en conflit, jointes par « , »
-const cmpStationsOf = cl => cl.map(x => x.st).filter((m, i, a) => a.indexOf(m) === i).join(', ');
+const cmpStationsOf = cl => cl.map(x => stationLabel(CMP.type, x.st)).filter((m, i, a) => a.indexOf(m) === i).join(', ');
 // Le libellé d'une option avant que sa raison d'être grisée n'y soit ajoutée
 const cmpOptBase = new WeakMap();
 // Les conflits de la situation (A) : `c` en `n` ET le miroir `m` sur la jumelle `tw` (emport simulé) : [{ st, rule }]
@@ -14177,7 +14213,7 @@ const cmpRuled = () => payloadHas(PAYLOAD_RULES, CMP.type) || payloadHas(PAYLOAD
 function cmpNeedText(m) {
   const ws = m.need.map(c => weaponLabel(CMP.type, c));
   const list = ws.length <= 3 ? ws.join(t('cmp.or')) : ws.slice(0, 2).join(t('cmp.or')) + t('cmp.or') + t('cmp.others').replace('{0}', ws.length - 2);
-  return t('cmp.need').replace(/\{(\d)\}/g, (x, k) => k === '0' ? m.st : list);
+  return t('cmp.need').replace(/\{(\d)\}/g, (x, k) => k === '0' ? stationLabel(CMP.type, m.st) : list);
 }
 // Les règles de la station `n` : son contenu seul, avec les autres stations — une phrase par règle en conflit, puis une par exigence
 function cmpRuleText(n) {
@@ -14228,13 +14264,13 @@ function cmpUpdate() {
     if (nm) {
       const tw = (CMP.sym && CMP.view && c !== '' && cmpHas(CMP.pairs, n)) ? CMP.pyl.find(x => x.n === CMP.pairs[n]) : null;
       const none = !!tw && payloadMirrorClsid(c, tw.allowed) === '';
-      nm.textContent = none ? t('cmp.noMirror').replace('{0}', tw.n) : '';
+      nm.textContent = none ? t('cmp.noMirror').replace('{0}', stationLabel(CMP.type, tw.n)) : '';
       nm.hidden = !none;
     }
     const oo = row.querySelector('.cmp-oneof');
     if (oo) {
       const on = !!CMP.oneOf && CMP.oneOf.n === n;
-      oo.textContent = on ? t('cmp.oneOf').split('{0}').join(CMP.oneOf.removed.join(', ')) : '';
+      oo.textContent = on ? t('cmp.oneOf').split('{0}').join(CMP.oneOf.removed.map(m => stationLabel(CMP.type, m)).join(', ')) : '';
       oo.hidden = !on;
     }
     row.classList.toggle('sel', CMP.sel === n);

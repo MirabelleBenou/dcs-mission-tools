@@ -19,6 +19,7 @@ The version shows once, at the bottom of the home screen: a released file shows 
 - The Loadout Editor offers every store the DCS mission editor allows on each pylon, and weighs stores as the mission editor does.
 - On the MB-339 PAN, the Loadout Editor's front view also shows outer stations 2 and 9, as on the MB-339A.
 - The Loadout Editor no longer offers stores that DCS lists on a pylon but leaves out of its mission editor, such as the SA342 Mistral's and Minigun's fixed weapons; a mission that already carries one keeps it, marked "not offered by DCS" and weighed at 0 kg, as in the mission editor.
+- The Loadout Editor names each station as the DCS mission editor does, on the front view, in the *Compose a loadout* window, on the loadout cards and in its messages: the F-4E's fuselage station is 5, and the Mi-24P's wing stations are MSL, 1 to 4 and MSL.
 - The Ground Unit Swapper names the F-100D, F-14A Late, F-14A Export and F-14B(U), and shows the early F-14A as *F-14A* instead of *F-14B*.
 
 **Ground Unit Swapper: country**
