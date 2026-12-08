@@ -885,3 +885,132 @@ def test_reader_on_the_releve_of_the_base_format(tmp_path):
     assert code == 0
     assert out.splitlines()[-4:] == ['weapons with category: 0', 'weapons with editor category: 0',
                                      'weapon categories source: (absent)', 'editor categories source: (absent)']
+
+
+# ------------------------------------------------------------------------------------------------ la copie bornée
+# Limits (nodes, levels): category 16/2, attribute 64/2, ws_type 64/2, editor 64/3; environment samples and names 2000/4.
+CUT = 'weapon_categories : %s : %d values cut (at most %d nodes, %d levels)'
+
+
+def bounded(rt, setup, n_clsids=1, field='editor', value='V'):
+    """Collect of a me_db_api with `n_clsids` CLSID ('C1'...) whose `field` ('editor', 'category', 'attribute',
+    'ws_type') holds the Lua value `value` (expression evaluated after `setup`). Returns (releve, seconds)."""
+    import time
+    holder = {'editor': 'editor[id] = %s', 'category': 'w.category = %s', 'attribute': 'w.attribute = %s',
+              'ws_type': 'w.wsTypeOfWeapon = %s'}[field] % value
+    code = ("%s\nlocal launchers, editor, weapons = {}, {}, {}\n"
+            "for i = 1, %d do local id = 'C' .. i; launchers[i] = { CLSID = id }\n"
+            "  local w = { name = 'w' .. i }; weapons[id] = w; %s end\n"
+            "local api = { plane_by_type = { P = { Pylons = { { Launchers = launchers } } } },\n"
+            "  db = { Weapons = { ByCLSID = weapons } }, category_by_weapon_CLSID = editor }\n"
+            "return M.to_json((M.collect(api, {})))") % (setup, n_clsids, holder)
+    t0 = time.time()
+    out = run(rt, code)
+    return json.loads(out.decode('utf-8')), time.time() - t0
+
+
+def test_copy_small_scalars_omissions_and_cycle(lua):
+    setup = ("V = { s = 'x', n = 1.5, b = true, f = function() end, t = { 7, 8 }, [true] = 'k' }\n"
+             "V.self = V; V.t.back = V")
+    r, _ = bounded(lua, setup)
+    assert r['weapon_categories']['C1']['editor'] == {
+        's': 'x', 'n': 1.5, 'b': True, 'true': 'k', 'self': '<cycle>', 't': {'1': 7, '2': 8, 'back': '<cycle>'}}
+    assert not r['errors']            # a cycle is not a cut
+
+
+def test_copy_small_levels(lua):
+    # editor: 3 levels, the value itself being level 1: a table at level 4 becomes "<profond>"
+    r, _ = bounded(lua, 'V = { a = { b = { c = { d = 1 } }, x = 1 } }')
+    assert r['weapon_categories']['C1']['editor'] == {'a': {'b': {'c': '<profond>'}, 'x': 1}}
+    assert r['errors'] == [CUT % ('editor', 1, 64, 3)]
+    # exactly 3 levels: not cut
+    r, _ = bounded(lua, 'V = { a = { b = { 1 } } }')
+    assert r['weapon_categories']['C1']['editor'] == {'a': {'b': [1]}} and not r['errors']
+    # category: 2 levels, 16 nodes
+    r, _ = bounded(lua, 'V = { a = { b = { 1 } } }', field='category')
+    assert r['weapon_categories']['C1']['category'] == {'a': {'b': '<profond>'}}
+    assert r['errors'] == [CUT % ('category', 1, 16, 2)]
+
+
+def test_copy_small_a_flat_table_over_the_budget_is_not_walked(lua):
+    r, secs = bounded(lua, "V = {}; for i = 1, 100000 do V['k' .. i] = i end")
+    assert r['weapon_categories']['C1']['editor'] == '<trop>'
+    assert r['errors'] == [CUT % ('editor', 1, 64, 3)]
+    assert secs < 1
+    # inside a table: only the big one is replaced
+    r, secs = bounded(lua, "local big = {}; for i = 1, 100000 do big[i] = i end; V = { small = 1, big = big }")
+    assert r['weapon_categories']['C1']['editor'] == {'small': 1, 'big': '<trop>'}
+    assert secs < 1
+
+
+@pytest.mark.parametrize('field, limit', [('category', 16), ('attribute', 64), ('ws_type', 64), ('editor', 64)])
+def test_copy_small_node_budget_by_field(lua, field, limit):
+    # `limit` scalar keys: the keys fit the budget left after the table itself? limit keys > limit - 1: cut
+    r, _ = bounded(lua, "V = {}; for i = 1, %d do V['k' .. i] = i end" % limit, field=field)
+    assert r['weapon_categories']['C1'][field] == '<trop>'
+    # limit - 1 keys: all kept
+    r, _ = bounded(lua, "V = {}; for i = 1, %d do V['k' .. i] = i end" % (limit - 1), field=field)
+    assert len(r['weapon_categories']['C1'][field]) == limit - 1 and not r['errors']
+
+
+def test_copy_small_budget_spent_in_the_middle_of_a_table(lua):
+    # the table holds 10 keys (fits), but the first child spends the budget: later values become "<trop>"
+    setup = "V = { a = {1,2,3,4,5,6}, b = 1, c = 2, d = 3, e = 4, f = 5, g = 6, h = 7, i = 8, j = 9 }"
+    r, _ = bounded(lua, setup, field='category')
+    cat = r['weapon_categories']['C1']['category']
+    assert list(cat.values()).count('<trop>') >= 1
+    assert r['errors'] == [CUT % ('category', 1, 16, 2)]
+
+
+def test_copy_small_a_value_shared_by_many_clsids(lua):
+    # a big value (2551 nodes) shared by 300 CLSID: each is cut quickly, one line counts them
+    setup = "V = {}; for i = 1, 50 do local t = {}; for j = 1, 50 do t['j' .. j] = j end; V['i' .. i] = t end"
+    r, secs = bounded(lua, setup, n_clsids=300)
+    assert len(r['weapon_categories']) == 300
+    assert r['errors'] == [CUT % ('editor', 300, 64, 3)]
+    assert secs < 5
+    # a small shared value: copied in full for each CLSID, no line
+    r, _ = bounded(lua, 'V = { 1, 2, { 3 } }', n_clsids=3, field='attribute')
+    assert all(r['weapon_categories']['C%d' % i]['attribute'] == [1, 2, [3]] for i in (1, 2, 3))
+    assert not r['errors']
+
+
+def test_copy_small_cut_lines_come_after_clsid_errors_and_one_per_field(lua):
+    code = ("local launchers = { { CLSID = 'X' }, { CLSID = 'Y' } }\n"
+            "local big = {}; for i = 1, 100 do big[i] = i end\n"
+            "local weapons = { X = setmetatable({ name = 'x', category = big, attribute = big }, "
+            "{ __index = function(_, k) if k == 'wsTypeOfWeapon' then error('boom') end end }),\n"
+            "                  Y = { name = 'y', category = big, attribute = { 1 } } }\n"
+            "local api = { plane_by_type = { P = { Pylons = { { Launchers = launchers } } } },\n"
+            "  db = { Weapons = { ByCLSID = weapons } }, category_by_weapon_CLSID = { X = big, Y = big } }\n"
+            "return M.to_json((M.collect(api, {})))")
+    r = json.loads(run(lua, code).decode('utf-8'))
+    assert len(r['errors']) == 4
+    assert r['errors'][0].startswith('X : weapon_categories : ')
+    assert r['errors'][1:] == [CUT % ('category', 2, 16, 2), CUT % ('attribute', 1, 64, 2),
+                               CUT % ('editor', 2, 64, 3)]
+    assert r['weapon_categories']['Y']['category'] == '<trop>' and r['weapon_categories']['Y']['attribute'] == [1]
+
+
+def test_environment_samples_and_names_are_bounded(lua):
+    code = ("local big = {}; for i = 1, 100000 do big['k' .. i] = i end\n"
+            "local mid = {}; for i = 1, 100 do mid['k' .. i] = { i } end\n"
+            "local deep = { a = { b = { c = { d = { e = 1 } } } } }\n"
+            "_G.me_db_api = { category_by_weapon_CLSID = { A = big, B = mid, C = deep }, plane_by_type = {}, "
+            "helicopter_by_type = {} }\n"
+            "_G.my_categories = { x = deep, y = 2 }\n"
+            "local t0 = os and os.clock and os.clock() or 0\n"
+            "return M.to_json(M.environment(_G, { 'A', 'B', 'C' }))")
+    e = json.loads(run(lua, code).decode('utf-8'))['categories']
+    s = e['editor_table']['samples']
+    assert s['A'] == '<trop>'
+    assert len(s['B']) == 100                                # 100 keys, 201 nodes: under 2000, copied in full
+    assert s['C'] == {'a': {'b': {'c': {'d': '<profond>'}}}}  # 4 levels: the table at level 5 is cut
+    assert e['names']['_G.my_categories']['copy'] == {'x': {'a': {'b': {'c': '<profond>'}}}, 'y': 2}
+
+
+def test_bounded_copy_leaves_the_aircraft_copies_unchanged(lua):
+    # `copy` keeps its budget per value (100000 nodes) and its depth (12): a 20000-key flat table stays whole there
+    r = collect_of(lua, "{ plane_by_type = { P = { panelRadio = (function() local t = {}; "
+                        "for i = 1, 20000 do t[i] = i end; return t end)() } } }")
+    assert len(r['aircraft']['P']['panel_radio']) == 20000 and not r['errors']

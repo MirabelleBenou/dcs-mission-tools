@@ -23,6 +23,9 @@ local FORMAT = 'mission-tools-releve/1'
 local ENV_FORMAT = 'mission-tools-releve-env/1'
 local MAX_DEPTH = 12
 local COPY_BUDGET = 100000       -- nodes per copied field
+-- { nodes, levels } of the copies of the category fields, and of the samples of the environment
+local CAT_LIMITS = { category = { 16, 2 }, attribute = { 64, 2 }, ws_type = { 64, 2 }, editor = { 64, 3 } }
+local ENV_COPY_NODES, ENV_COPY_LEVELS = 2000, 4
 local AIRCRAFT_PROBES = { 'Mi-24P', 'F-16C_50', 'UH-1H' }
 M.FORMAT = FORMAT
 M.SEP = '\n##mission-tools-releve-sep##\n'
@@ -136,6 +139,41 @@ local function copy_value(v)
   return c, budget.over == true
 end
 M.copy = function(v) return (copy_value(v)) end
+
+-- Bounded copy for the large values of the editor (the category fields): same rules as `copy`, but with one node
+-- budget for the whole value and a limit of table levels (the value itself is level 1). A table whose keys, counted
+-- by pairs and stopping as soon as they pass the remaining budget, do not fit becomes "<trop>" at once: no sort, no
+-- walk. A value is cut when its copy holds a "<trop>" or a "<profond>". Second result: true when the value is cut.
+local function copy_small(v, max_nodes, max_levels)
+  local state = { n = max_nodes, cut = false }
+  local path = {}
+  local function rec(x, level)
+    local t = type(x)
+    if t ~= 'string' and t ~= 'number' and t ~= 'boolean' and t ~= 'table' then return nil end
+    state.n = state.n - 1
+    if state.n < 0 then state.cut = true; return '<trop>' end
+    if t ~= 'table' then return x end
+    if path[x] then return '<cycle>' end
+    if level > max_levels then state.cut = true; return '<profond>' end
+    local count = 0
+    for _ in pairs(x) do
+      count = count + 1
+      if count > state.n then state.cut = true; return '<trop>' end
+    end
+    path[x] = true
+    local out = {}
+    for _, e in ipairs(key_entries(x, false)) do
+      local k = e.key
+      if e.kind == 'boolean' then k = e.text end
+      local c = rec(x[e.key], level + 1)
+      if c ~= nil then out[k] = c end
+    end
+    path[x] = nil
+    return out
+  end
+  local c = rec(v, 1)
+  return c, state.cut
+end
 
 ----------------------------------------------------------------------------------------------------------------
 -- JSON
@@ -354,12 +392,15 @@ function M.collect(api, env)
     local okt, editor = pcall(function() return api.category_by_weapon_CLSID end)
     if not okt then err('(api)', 'category_by_weapon_CLSID', editor); editor = nil end
     local any_weapon, any_editor = false, false
+    local cut_count = { category = 0, attribute = 0, ws_type = 0, editor = 0 }
     for i = 1, #clsids do
       local id = clsids[i]
       local entry = {}
       local function put(key, v)
         if v ~= nil then
-          local c = copy_value(v)
+          local lim = CAT_LIMITS[key]
+          local c, cut = copy_small(v, lim[1], lim[2])
+          if cut then cut_count[key] = cut_count[key] + 1 end
           if c ~= nil then entry[key] = c end
         end
       end
@@ -381,6 +422,12 @@ function M.collect(api, env)
         res.weapon_categories[id] = entry
         if entry.category ~= nil or entry.attribute ~= nil or entry.ws_type ~= nil then any_weapon = true end
         if entry.editor ~= nil then any_editor = true end
+      end
+    end
+    for _, key in ipairs({ 'category', 'attribute', 'ws_type', 'editor' }) do
+      if cut_count[key] > 0 then
+        errors[#errors + 1] = 'weapon_categories : ' .. key .. ' : ' .. cut_count[key] .. ' values cut (at most '
+          .. CAT_LIMITS[key][1] .. ' nodes, ' .. CAT_LIMITS[key][2] .. ' levels)'
       end
     end
     if any_weapon then res.sources.weapon_categories = res.sources.weapons end
@@ -468,7 +515,7 @@ local function categories_environment(env, api, clsids, out, errors)
           local oks, v = pcall(function() return tbl[clsids[i]] end)
           if oks and v ~= nil then
             got = got + 1
-            local c = copy_value(v)
+            local c = copy_small(v, ENV_COPY_NODES, ENV_COPY_LEVELS)
             if c ~= nil then samples[clsids[i]] = c end
           end
         end
@@ -487,7 +534,7 @@ local function categories_environment(env, api, clsids, out, errors)
             local n = 0
             for _ in pairs(v) do n = n + 1 end
             d.n = n
-            if n <= 64 then d.copy = copy_value(v) end
+            if n <= 64 then d.copy = copy_small(v, ENV_COPY_NODES, ENV_COPY_LEVELS) end
           end
           out.names[prefix .. k] = d
         end
