@@ -42,8 +42,10 @@ Then, once, the hook runs the export in the editor's state, reads the result bac
 Three files, in `OUT_DIR`:
 
 - `releve_dcs.json`: the export (`"format": "mission-tools-releve/1"`). For each aircraft type of the game, installed or not: its category (`plane` or `helicopter`), `display_name`, `human_cockpit`, a copy of `panelRadio` and `Pylons` as the game holds them, and its masses (`EmptyWeight`, `M_empty`, `AmmoWeight`, `MaxFuelWeight`, `M_fuel_max`, `MaxTakeOffWeight`, `M_max`, `HardpointRacksWeight`, as the game writes them: a number written as text stays text). It also holds the name and weight of every weapon found on the pylons (`weapons`), the source that gave them (`sources.weapons`, or `none`), the game version when a source gives it, and `errors`: one line per field that could not be read, `<type> : <field> : <message>`. Keys are sorted, so two exports of the same game are the same bytes.
-- `releve_env.json`: what the exporter's sources look for, as seen in the game (the keys of `me_db_api`, the global tables tried for the weapons and the version, how many of the CLSID looked for each weapon source names, and the fields of a few aircraft). It is there to correct a source if the export has no weapons or no version, or a radio panel or pylons that carry another name.
-- `releve_dcs.log`: one line per step, with the time, the paths, the sizes, then the counts (types, aircraft with a radio panel or pylons, CLSID looked for, weapons found, errors) and the weapons source. Look at the last line first.
+  - `weapon_categories`: for each CLSID of the pylons (the same list as `weapons`), what the editor holds about the category of that weapon, as the game writes it (a number stays a number, a text stays a text; nothing is converted). An entry carries the fields that exist: `category` (the `category` field of the weapon in the weapons source), `attribute` (its `attribute` table), `ws_type` (its `wsTypeOfWeapon` table) and `editor` (the value of `category_by_weapon_CLSID` in `me_db_api`, the table the editor itself keeps for this; its content had never been seen, so it is copied whatever it is). A CLSID with none of them has no entry; a CLSID that only the editor's table knows has an entry with `editor` alone. A weapon that cannot be read adds a line `<CLSID> : weapon_categories : <message>` to `errors` and keeps what could be read.
+  - `sources.weapon_categories`: the name of the weapons source when at least one entry has `category`, `attribute` or `ws_type`, else `none`. `sources.editor_categories`: `me_db_api.category_by_weapon_CLSID` when at least one entry has `editor`, else `none`.
+- `releve_env.json`: what the exporter's sources look for, as seen in the game (the keys of `me_db_api`, the global tables tried for the weapons and the version, how many of the CLSID looked for each weapon source names, and the fields of a few aircraft, and `categories`: the shape of `category_by_weapon_CLSID` (`editor_table`: its type, its number of entries, how many values of each type, and the values of the first five CLSID looked for that it holds) and `names`, every key of the global table or of `me_db_api` whose name contains `categor` (type, number of entries, and a copy when the table has 64 entries or fewer), where the names of the categories might be kept). It is there to correct a source if the export has no weapons or no version, or a radio panel or pylons that carry another name.
+- `releve_dcs.log`: one line per step, with the time, the paths, the sizes, then the counts (types, aircraft with a radio panel or pylons, CLSID looked for, weapons found, errors), the weapons source, the game version, and `categories=<n> editor_categories=<m>` (the entries that have a `category`, the entries that have an `editor` value). Look at the last line first.
 
 Read the counts with:
 
@@ -51,7 +53,7 @@ Read the counts with:
 python3 -I tools/read_releve_dcs.py releve_dcs.json
 ```
 
-It refuses (exit code 1, one `[ERREUR]` line) a file whose `format` is not `mission-tools-releve/1`.
+After its usual lines it gives four more: the weapons with a `category`, those with an `editor` value, and the two sources (`(absent)` for an export made before these fields existed). It refuses (exit code 1, one `[ERREUR]` line) a file whose `format` is not `mission-tools-releve/1`.
 
 ## How to remove it
 

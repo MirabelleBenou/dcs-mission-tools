@@ -4,12 +4,27 @@ __DCS_VERSION__ = '9.9.99.99999'
 
 local weapons = {
   ['{FAKE-BOMB-250}'] = { displayName = 'Fake bomb 250', Weight = 250 },
-  ['{FAKE-ROCKET-POD}'] = { displayName = 'Fake rocket pod', Weight = '120.5' },
-  ['{FAKE-TANK}'] = { displayName = 'Fake tank \195\169\195\160' },
+  -- all four category fields (category, attribute, wsTypeOfWeapon here; the editor's value is below)
+  ['{FAKE-ROCKET-POD}'] = { displayName = 'Fake rocket pod', Weight = '120.5', category = 4,
+                            attribute = { 4, 7, 32, 2 }, wsTypeOfWeapon = { level1 = 4, level2 = 7 } },
+  -- no category: attribute only
+  ['{FAKE-TANK}'] = { displayName = 'Fake tank \195\169\195\160', attribute = { 1, 3, 43 } },
+  -- not on any station: never in weapon_categories
+  ['{FAKE-OFF-PYLON}'] = { displayName = 'Fake off pylon', category = 9 },
+}
+
+-- the editor's own table: a number, a text, a table holding a function, and a CLSID that is in no weapon source
+local category_by_weapon_CLSID = {
+  ['{FAKE-ROCKET-POD}'] = 4,
+  ['{FAKE-TANK}'] = 'Fuel tanks',
+  ['{FAKE-UNKNOWN}'] = { name = 'Fake group', run = function() end },
+  ['{FAKE-OFF-PYLON}'] = 9,
 }
 
 me_db_api = {
   db = { Weapons = { ByCLSID = weapons } },
+  category_by_weapon_CLSID = category_by_weapon_CLSID,
+  weapon_category_names = { [4] = 'Rockets' },
   plane_by_type = {
     ['FakePlane-A'] = {
       DisplayName = 'Fake Plane A',

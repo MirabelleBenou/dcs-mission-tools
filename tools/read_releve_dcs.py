@@ -46,6 +46,9 @@ def counts(data):
     weapons = weapons if isinstance(weapons, dict) else {}
     sources = data.get('sources')
     sources = sources if isinstance(sources, dict) else {}
+    cats = data.get('weapon_categories')
+    cats = cats if isinstance(cats, dict) else {}
+    entries_c = [c for c in cats.values() if isinstance(c, dict)]
     return [
         ('dcs_version', data.get('dcs_version', '(absent)')),
         ('planes', sum(1 for a in entries if a.get('category') == 'plane')),
@@ -56,6 +59,10 @@ def counts(data):
         ('named weapons', sum(1 for w in weapons.values() if isinstance(w, dict) and 'name' in w)),
         ('weapons source', sources.get('weapons', '(absent)')),
         ('errors', count(data.get('errors'))),
+        ('weapons with category', sum(1 for c in entries_c if 'category' in c)),
+        ('weapons with editor category', sum(1 for c in entries_c if 'editor' in c)),
+        ('weapon categories source', sources.get('weapon_categories', '(absent)')),
+        ('editor categories source', sources.get('editor_categories', '(absent)')),
     ]
 
 

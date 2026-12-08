@@ -8,12 +8,14 @@
 --   M.to_json(t)           stable JSON: sorted keys (byte order), compact.
 --   M.environment(env[, clsids])  what the sources look for, as seen in the game, to correct a source.
 --   M.summary(result[, n_clsids]) one line of counts for the log.
+--   weapon_categories / sources.editor_categories: per CLSID, what the editor holds about a weapon's category.
 --   M.run(api, env)        to call in the "gui" state: the three texts joined by M.SEP.
 
 local M = {}
 
-local type, pairs, ipairs, pcall, tostring, rawget = type, pairs, ipairs, pcall, tostring, rawget
-local sformat, sbyte, sgsub, sfind, ssub = string.format, string.byte, string.gsub, string.find, string.sub
+local type, pairs, ipairs, pcall, tostring, rawget, next = type, pairs, ipairs, pcall, tostring, rawget, next
+local sformat, sbyte, sgsub, sfind, ssub, slower = string.format, string.byte, string.gsub, string.find, string.sub,
+                                                   string.lower
 local tconcat, tsort = table.concat, table.sort
 local huge = math.huge
 
@@ -267,7 +269,8 @@ end
 function M.collect(api, env)
   if type(api) ~= 'table' then api = {} end
   if type(env) ~= 'table' then env = {} end
-  local res = { format = FORMAT, aircraft = {}, weapons = {}, sources = { weapons = 'none' }, errors = {} }
+  local res = { format = FORMAT, aircraft = {}, weapons = {}, weapon_categories = {},
+               sources = { weapons = 'none', weapon_categories = 'none', editor_categories = 'none' }, errors = {} }
   local errors = res.errors
   local clsid_set = {}
 
@@ -337,7 +340,7 @@ function M.collect(api, env)
       if ok then
         local found, n, named = weapon_entries(container, clsids)
         if n > 0 and (best == nil or named > best.named) then
-          best = { found = found, named = named, name = WEAPON_SOURCES[i].name }
+          best = { found = found, named = named, name = WEAPON_SOURCES[i].name, container = container }
         end
       end
     end
@@ -345,6 +348,43 @@ function M.collect(api, env)
       res.weapons = best.found
       res.sources.weapons = best.name
     end
+
+    -- categories: the fields of the kept weapon source, and the editor's own table, for each CLSID looked for
+    local container = best and best.container
+    local okt, editor = pcall(function() return api.category_by_weapon_CLSID end)
+    if not okt then err('(api)', 'category_by_weapon_CLSID', editor); editor = nil end
+    local any_weapon, any_editor = false, false
+    for i = 1, #clsids do
+      local id = clsids[i]
+      local entry = {}
+      local function put(key, v)
+        if v ~= nil then
+          local c = copy_value(v)
+          if c ~= nil then entry[key] = c end
+        end
+      end
+      if type(container) == 'table' then
+        local ok, e = pcall(function()
+          local w = container[id]
+          if type(w) ~= 'table' then return end
+          put('category', w.category)
+          put('attribute', w.attribute)
+          put('ws_type', w.wsTypeOfWeapon)
+        end)
+        if not ok then errors[#errors + 1] = id .. ' : weapon_categories : ' .. tostring(e) end
+      end
+      if type(editor) == 'table' then
+        local ok, e = pcall(function() put('editor', editor[id]) end)
+        if not ok then errors[#errors + 1] = id .. ' : weapon_categories : ' .. tostring(e) end
+      end
+      if next(entry) ~= nil then
+        res.weapon_categories[id] = entry
+        if entry.category ~= nil or entry.attribute ~= nil or entry.ws_type ~= nil then any_weapon = true end
+        if entry.editor ~= nil then any_editor = true end
+      end
+    end
+    if any_weapon then res.sources.weapon_categories = res.sources.weapons end
+    if any_editor then res.sources.editor_categories = 'me_db_api.category_by_weapon_CLSID' end
   end
 
   res.dcs_version = find_version(api, env)
@@ -400,6 +440,63 @@ local function describe_container(c, clsids)
     d.named = named
   end
   return d
+end
+
+-- what the editor holds about the category of a weapon: the shape of api.category_by_weapon_CLSID, and every global key
+-- or key of api whose name looks like a category (the names of the categories may live there)
+local EDITOR_TABLE = 'category_by_weapon_CLSID'
+local function categories_environment(env, api, clsids, out, errors)
+  local et = { type = 'nil' }
+  out.editor_table = et
+  local function note(msg) errors[#errors + 1] = msg end
+  if type(api) == 'table' then
+    local ok, tbl = pcall(function() return api[EDITOR_TABLE] end)
+    if not ok then note(EDITOR_TABLE .. ' : ' .. tostring(tbl)); tbl = nil end
+    et.type = type(tbl)
+    if type(tbl) == 'table' then
+      local n, vt = 0, {}
+      for _, v in pairs(tbl) do
+        n = n + 1
+        local t = type(v)
+        vt[t] = (vt[t] or 0) + 1
+      end
+      et.n, et.value_types = n, vt
+      local samples, got = {}, 0
+      if clsids then
+        for i = 1, #clsids do
+          if got >= 5 then break end
+          local oks, v = pcall(function() return tbl[clsids[i]] end)
+          if oks and v ~= nil then
+            got = got + 1
+            local c = copy_value(v)
+            if c ~= nil then samples[clsids[i]] = c end
+          end
+        end
+      end
+      et.samples = samples
+    end
+  end
+  local function scan(tbl, prefix, skip)
+    if type(tbl) ~= 'table' then return end
+    local ok, e = pcall(function()
+      for _, k in ipairs(sorted_strings(tbl)) do
+        if sfind(slower(k), 'categor', 1, true) and k ~= skip then
+          local v = tbl[k]
+          local d = { type = type(v) }
+          if type(v) == 'table' then
+            local n = 0
+            for _ in pairs(v) do n = n + 1 end
+            d.n = n
+            if n <= 64 then d.copy = copy_value(v) end
+          end
+          out.names[prefix .. k] = d
+        end
+      end
+    end)
+    if not ok then note(prefix .. '* : ' .. tostring(e)) end
+  end
+  scan(env, '_G.', nil)
+  scan(api, 'me_db_api.', EDITOR_TABLE)
 end
 
 function M.environment(env, clsids)
@@ -463,12 +560,20 @@ function M.environment(env, clsids)
       end
     end
   end
+  res.categories = { names = {} }
+  local okc, ec = pcall(categories_environment, env, api, clsids, res.categories, res.errors)
+  if not okc then res.errors[#res.errors + 1] = 'categories : ' .. tostring(ec) end
   return res
 end
 
 ----------------------------------------------------------------------------------------------------------------
 function M.summary(res, n_clsids)
   local planes, helis, human, radio, pylons, weapons, nerr = 0, 0, 0, 0, 0, 0, 0
+  local ncat, ned = 0, 0
+  for _, c in pairs(res.weapon_categories or {}) do
+    if c.category ~= nil then ncat = ncat + 1 end
+    if c.editor ~= nil then ned = ned + 1 end
+  end
   for _, a in pairs(res.aircraft) do
     if a.category == 'plane' then planes = planes + 1 else helis = helis + 1 end
     if a.human_cockpit == true then human = human + 1 end
@@ -478,8 +583,8 @@ function M.summary(res, n_clsids)
   for _ in pairs(res.weapons) do weapons = weapons + 1 end
   for _ in pairs(res.errors) do nerr = nerr + 1 end
   return sformat('types=%d planes=%d helicopters=%d human_cockpit=%d panel_radio=%d pylons=%d clsids=%d weapons=%d '
-    .. 'errors=%d weapons_source=%s dcs_version=%s', planes + helis, planes, helis, human, radio, pylons,
-    n_clsids or 0, weapons, nerr, tostring(res.sources.weapons), tostring(res.dcs_version))
+    .. 'errors=%d weapons_source=%s dcs_version=%s categories=%d editor_categories=%d', planes + helis, planes, helis, human, radio, pylons,
+    n_clsids or 0, weapons, nerr, tostring(res.sources.weapons), tostring(res.dcs_version), ncat, ned)
 end
 
 -- To call in the "gui" state with the table me_db_api and the globals: the releve, the environment and the summary

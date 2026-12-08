@@ -74,7 +74,7 @@ def test_module_loads_in_one_block_without_side_effect():
 
 def test_collect_follows_the_schema_field_by_field(lua):
     r = releve(lua)
-    assert set(r) == {'format', 'dcs_version', 'aircraft', 'weapons', 'sources', 'errors'}
+    assert set(r) == {'format', 'dcs_version', 'aircraft', 'weapons', 'weapon_categories', 'sources', 'errors'}
     assert r['format'] == 'mission-tools-releve/1'
     assert r['dcs_version'] == VERSION
     assert sorted(r['aircraft']) == ['FakeHeli-A', 'FakeHeli-B', 'FakePlane-A', 'FakePlane-B', 'FakePlane-Broken',
@@ -113,7 +113,7 @@ def test_collect_follows_the_schema_field_by_field(lua):
         '{FAKE-ROCKET-POD}': {'name': 'Fake rocket pod', 'weight': '120.5'},
         '{FAKE-TANK}': {'name': 'Fake tank éà'},
     }
-    assert r['sources'] == {'weapons': 'me_db_api.db.Weapons.ByCLSID'}
+    assert r['sources']['weapons'] == 'me_db_api.db.Weapons.ByCLSID'
 
 
 def test_a_failing_read_goes_to_errors_and_the_type_stays(lua):
@@ -128,7 +128,8 @@ def test_a_failing_read_goes_to_errors_and_the_type_stays(lua):
 
 def test_missing_tables_are_empty(lua):
     r = collect_of(lua, '{}')
-    assert r == {'format': 'mission-tools-releve/1', 'aircraft': {}, 'weapons': {}, 'sources': {'weapons': 'none'},
+    assert r == {'format': 'mission-tools-releve/1', 'aircraft': {}, 'weapons': {}, 'weapon_categories': {},
+                 'sources': {'weapons': 'none', 'weapon_categories': 'none', 'editor_categories': 'none'},
                  'errors': {}}
     assert collect_of(lua, '{ helicopter_by_type = { H = { EmptyWeight = 1 } } }')['aircraft'] == {
         'H': {'category': 'helicopter', 'masses': {'EmptyWeight': 1}}}
@@ -227,22 +228,22 @@ def test_weapon_sources_are_tried_in_order(lua):
     base = "plane_by_type = { P = { Pylons = { { Launchers = { { CLSID = 'X' } } } } } }"
     # 2e source : me_db_api.Weapons.ByCLSID, la première étant absente
     r = collect_of(lua, "{ %s, Weapons = { ByCLSID = { X = { DisplayName = 'Two', weight = 2 } } } }" % base)
-    assert r['sources'] == {'weapons': 'me_db_api.Weapons.ByCLSID'}
+    assert r['sources']['weapons'] == 'me_db_api.Weapons.ByCLSID'
     assert r['weapons'] == {'X': {'name': 'Two', 'weight': 2}}
     # une source qui lève une erreur est sautée
     r = collect_of(lua, "{ %s, db = setmetatable({}, { __index = function() error('no') end }), "
                         "Weapons = { ByCLSID = { X = { name = 'Two' } } } }" % base)
-    assert r['sources'] == {'weapons': 'me_db_api.Weapons.ByCLSID'}
+    assert r['sources']['weapons'] == 'me_db_api.Weapons.ByCLSID'
     # une source qui ne connaît aucun des CLSID ne répond pas : la suivante
     r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { Y = { name = 'Why' } } } }, "
                         "Weapons = { ByCLSID = { X = { name = 'Two' } } } }" % base)
-    assert r['sources'] == {'weapons': 'me_db_api.Weapons.ByCLSID'} and r['weapons'] == {'X': {'name': 'Two'}}
+    assert r['sources']['weapons'] == 'me_db_api.Weapons.ByCLSID' and r['weapons'] == {'X': {'name': 'Two'}}
     # 3e source : les globales, seulement si l'on donne les globales
     env = "{ db = { Weapons = { ByCLSID = { X = { displayName = 'Three' } } } } }"
     r = collect_of(lua, '{ %s }' % base, env)
-    assert r['sources'] == {'weapons': 'db.Weapons.ByCLSID'} and r['weapons'] == {'X': {'name': 'Three'}}
+    assert r['sources']['weapons'] == 'db.Weapons.ByCLSID' and r['weapons'] == {'X': {'name': 'Three'}}
     r = collect_of(lua, '{ %s }' % base)
-    assert r['sources'] == {'weapons': 'none'} and r['weapons'] == {}
+    assert r['sources']['weapons'] == 'none' and r['weapons'] == {}
 
 
 def test_version_sources(lua):
@@ -258,11 +259,12 @@ def test_environment_lists_what_the_sources_look_at(lua):
     e = json.loads(run(lua, 'return M.to_json(M.environment(_G))').decode('utf-8'))
     assert e['format'] == 'mission-tools-releve-env/1'
     assert e['me_db_api_type'] == 'table'
-    assert e['me_db_api'] == {'db': 'table', 'helicopter_by_type': 'table', 'plane_by_type': 'table'}
+    assert e['me_db_api'] == {'category_by_weapon_CLSID': 'table', 'db': 'table', 'helicopter_by_type': 'table',
+                              'plane_by_type': 'table', 'weapon_category_names': 'table'}
     assert e['globals'] == {'__DCS_VERSION__': {'type': 'string', 'value': VERSION}}
     assert e['version_sources'] == {'__DCS_VERSION__': {'type': 'string', 'value': VERSION}}
     ws = e['weapon_sources']['me_db_api.db.Weapons.ByCLSID']
-    assert ws['type'] == 'table' and ws['n'] == 3 and ws['sample_key'] == '{FAKE-BOMB-250}'
+    assert ws['type'] == 'table' and ws['n'] == 4 and ws['sample_key'] == '{FAKE-BOMB-250}'
     assert ws['sample_fields'] == {'displayName': 'string', 'Weight': 'number'}
     assert 'me_db_api.Weapons.ByCLSID' not in e['weapon_sources']      # absente : rien à dire
     empty = json.loads(run(lua, 'return M.to_json(M.environment(nil))').decode('utf-8'))
@@ -278,7 +280,7 @@ def test_run_gives_three_parts_json_json_summary(lua):
     assert json.loads(parts[1].decode('utf-8'))['format'] == 'mission-tools-releve-env/1'
     assert parts[2].decode('utf-8') == ('types=7 planes=5 helicopters=2 human_cockpit=2 panel_radio=2 pylons=3 '
                                         'clsids=4 weapons=3 errors=2 weapons_source=me_db_api.db.Weapons.ByCLSID '
-                                        'dcs_version=' + VERSION)
+                                        'dcs_version=' + VERSION + ' categories=1 editor_categories=3')
     # le séparateur ne peut pas se trouver dans du JSON : il porte des retours à la ligne, que le JSON écrit échappés
     assert b'\n' not in parts[0] and b'\n' not in parts[1]
 
@@ -326,18 +328,18 @@ def test_weapon_source_with_the_most_named_clsid(lua):
     # la première source ne donne que des masses, la deuxième nomme : la deuxième l'emporte
     r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { Weight = 1 } } } }, "
                         "Weapons = { ByCLSID = { X = { name = 'Two' } } } }" % base)
-    assert r['sources'] == {'weapons': 'me_db_api.Weapons.ByCLSID'} and r['weapons'] == {'X': {'name': 'Two'}}
+    assert r['sources']['weapons'] == 'me_db_api.Weapons.ByCLSID' and r['weapons'] == {'X': {'name': 'Two'}}
     # la troisième en nomme deux, la première un : la troisième
     env = "{ db = { Weapons = { ByCLSID = { X = { name = 'a' }, Y = { name = 'b' } } } } }"
     r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'one' } } } } }" % base, env)
-    assert r['sources'] == {'weapons': 'db.Weapons.ByCLSID'} and sorted(r['weapons']) == ['X', 'Y']
+    assert r['sources']['weapons'] == 'db.Weapons.ByCLSID' and sorted(r['weapons']) == ['X', 'Y']
     # égalité : la première dans l'ordre
     r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'one' } } } }, "
                         "Weapons = { ByCLSID = { Y = { name = 'two' } } } }" % base)
-    assert r['sources'] == {'weapons': 'me_db_api.db.Weapons.ByCLSID'}
+    assert r['sources']['weapons'] == 'me_db_api.db.Weapons.ByCLSID'
     # un seul poids, aucun nom : la première source qui répond
     r = collect_of(lua, "{ %s, Weapons = { ByCLSID = { X = { Weight = 1 } } } }" % base)
-    assert r['sources'] == {'weapons': 'me_db_api.Weapons.ByCLSID'} and r['weapons'] == {'X': {'weight': 1}}
+    assert r['sources']['weapons'] == 'me_db_api.Weapons.ByCLSID' and r['weapons'] == {'X': {'weight': 1}}
 
 
 def test_environment_counts_named_per_source(lua):
@@ -710,6 +712,10 @@ def test_reader_counts(releve_file):
         'named weapons: 3',
         'weapons source: me_db_api.db.Weapons.ByCLSID',
         'errors: 2',
+        'weapons with category: 1',
+        'weapons with editor category: 3',
+        'weapon categories source: me_db_api.db.Weapons.ByCLSID',
+        'editor categories source: me_db_api.category_by_weapon_CLSID',
     ]
 
 
@@ -722,7 +728,8 @@ def test_reader_on_an_empty_releve(tmp_path):
     assert code == 0
     assert out.splitlines() == ['dcs_version: (absent)', 'planes: 0', 'helicopters: 0', 'human_cockpit true: 0',
                                 'with panel_radio: 0', 'with pylons: 0', 'named weapons: 0', 'weapons source: none',
-                                'errors: 0']
+                                'errors: 0', 'weapons with category: 0', 'weapons with editor category: 0',
+                                'weapon categories source: none', 'editor categories source: none']
 
 
 @pytest.mark.parametrize('fmt', ['mission-tools-releve/2', 'other', None, 1])
@@ -748,3 +755,133 @@ def test_reader_refuses_what_it_cannot_read(tmp_path):
     for args in ([bad], [latin], [lst], [tmp_path / 'absent.json'], []):
         code, out, _ = read_cli(*args)
         assert code == 1 and len(out.splitlines()) == 1 and out.startswith('[ERREUR] '), args
+
+
+# ------------------------------------------------------------------------------------------------ les catégories
+def test_weapon_categories_field_by_field(lua):
+    r = releve(lua)
+    assert r['weapon_categories'] == {
+        # the four fields; the editor's value is a number
+        '{FAKE-ROCKET-POD}': {'category': 4, 'attribute': [4, 7, 32, 2], 'ws_type': {'level1': 4, 'level2': 7},
+                              'editor': 4},
+        # no category: attribute and editor (a text) only
+        '{FAKE-TANK}': {'attribute': [1, 3, 43], 'editor': 'Fuel tanks'},
+        # only in the editor's table (in no weapon source), the function inside the value is dropped
+        '{FAKE-UNKNOWN}': {'editor': {'name': 'Fake group'}},
+    }
+    # {FAKE-BOMB-250}: on a station, nothing to say: absent; {FAKE-OFF-PYLON}: not on a station: absent
+    assert '{FAKE-BOMB-250}' not in r['weapon_categories'] and '{FAKE-OFF-PYLON}' not in r['weapon_categories']
+    assert r['sources']['weapon_categories'] == r['sources']['weapons'] == 'me_db_api.db.Weapons.ByCLSID'
+    assert r['sources']['editor_categories'] == 'me_db_api.category_by_weapon_CLSID'
+    # weapons itself gains nothing
+    assert sorted(r['weapons']) == ['{FAKE-BOMB-250}', '{FAKE-ROCKET-POD}', '{FAKE-TANK}']
+
+
+def test_category_as_a_text_stays_a_text(lua):
+    base = "plane_by_type = { P = { Pylons = { { Launchers = { { CLSID = 'X' } } } } } }"
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'x', category = '4' } } } } }" % base)
+    assert r['weapon_categories'] == {'X': {'category': '4'}}
+    assert r['sources']['weapon_categories'] == 'me_db_api.db.Weapons.ByCLSID'
+    assert r['sources']['editor_categories'] == 'none'
+
+
+def test_category_source_states(lua):
+    base = "plane_by_type = { P = { Pylons = { { Launchers = { { CLSID = 'X' } } } } } }"
+    # a weapon with a name only: no category entry, both sources none
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'x' } } } } }" % base)
+    assert r['weapon_categories'] == {}
+    assert r['sources'] == {'weapons': 'me_db_api.db.Weapons.ByCLSID', 'weapon_categories': 'none',
+                            'editor_categories': 'none'}
+    # an editor value alone: the weapon categories source stays none
+    r = collect_of(lua, "{ %s, category_by_weapon_CLSID = { X = 3 } }" % base)
+    assert r['weapon_categories'] == {'X': {'editor': 3}}
+    assert r['sources'] == {'weapons': 'none', 'weapon_categories': 'none',
+                            'editor_categories': 'me_db_api.category_by_weapon_CLSID'}
+    # the fields are read in the source kept for weapons, not in another one
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'one' } } } }, "
+                        "Weapons = { ByCLSID = { X = { name = 'two', category = 7 } } } }" % base)
+    assert r['sources']['weapons'] == 'me_db_api.db.Weapons.ByCLSID' and r['weapon_categories'] == {}
+
+
+def test_a_failing_category_read_goes_to_errors_and_the_entry_keeps_what_was_read(lua):
+    base = "plane_by_type = { P = { Pylons = { { Launchers = { { CLSID = 'X' }, { CLSID = 'Y' } } } } } }"
+    weapons = ("{ X = setmetatable({ name = 'x', category = 5 }, { __index = function(_, k) "
+               "if k == 'attribute' then error('fake failure on ' .. k) end end }), Y = { name = 'y' } }")
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = %s } }, category_by_weapon_CLSID = { X = 1 } }"
+                   % (base, weapons))
+    assert r['weapon_categories'] == {'X': {'category': 5, 'editor': 1}}
+    assert len(r['errors']) == 1
+    assert re.fullmatch(r'X : weapon_categories : .*fake failure on attribute', r['errors'][0])
+    # an error on the editor's table: the weapon fields stay
+    r = collect_of(lua, "{ %s, db = { Weapons = { ByCLSID = { X = { name = 'x', category = 5 } } } }, "
+                        "category_by_weapon_CLSID = setmetatable({}, { __index = function() error('boom') end }) }"
+                   % base)
+    assert r['weapon_categories'] == {'X': {'category': 5}}
+    assert [e.split(' : ')[:2] for e in r['errors']] == [['X', 'weapon_categories'], ['Y', 'weapon_categories']]
+
+
+def test_environment_categories_editor_table_and_names(lua):
+    e = json.loads(run(lua, 'return M.to_json(select(1, M.environment(_G, (select(2, M.collect(me_db_api, _G))))))')
+                   .decode('utf-8'))
+    c = e['categories']
+    assert c['editor_table'] == {
+        'type': 'table', 'n': 4, 'value_types': {'number': 2, 'string': 1, 'table': 1},
+        # the first five CLSID of the sorted list that are in the table; the function is dropped
+        'samples': {'{FAKE-ROCKET-POD}': 4, '{FAKE-TANK}': 'Fuel tanks', '{FAKE-UNKNOWN}': {'name': 'Fake group'}}}
+    # category_by_weapon_CLSID is left out of the names; weapon_category_names matches 'categor'
+    assert c['names'] == {'me_db_api.weapon_category_names': {'type': 'table', 'n': 1, 'copy': {'4': 'Rockets'}}}
+    assert e['errors'] == {}
+
+
+def test_environment_categories_names_cases(lua):
+    code = ("_G.Categories = 'x'; _G.my_CATEGORY_list = { 1, 2 }; _G.other = 1\n"
+            "local big = {}; for i = 1, 65 do big['k' .. i] = i end\n"
+            "local api = { category_by_weapon_CLSID = { a = 1 }, WeaponCategor = big, unrelated = {}, "
+            "plane_by_type = {}, helicopter_by_type = {} }\n"
+            "_G.me_db_api = api\n"
+            "return M.to_json(M.environment(_G, { 'zzz' }))")
+    c = json.loads(run(lua, code).decode('utf-8'))['categories']
+    assert c['names']['_G.Categories'] == {'type': 'string'}
+    assert c['names']['_G.my_CATEGORY_list'] == {'type': 'table', 'n': 2, 'copy': [1, 2]}
+    assert c['names']['me_db_api.WeaponCategor'] == {'type': 'table', 'n': 65}      # 65 entries: no copy
+    assert not any(k.endswith('category_by_weapon_CLSID') or k.endswith('other') or k.endswith('unrelated')
+                   for k in c['names'])
+    assert c['editor_table'] == {'type': 'table', 'n': 1, 'value_types': {'number': 1}, 'samples': {}}
+
+
+def test_environment_categories_without_the_table(lua):
+    c = json.loads(run(lua, 'return M.to_json(M.environment({ me_db_api = {} }))').decode('utf-8'))['categories']
+    assert c == {'editor_table': {'type': 'nil'}, 'names': {}}
+    c = json.loads(run(lua, "return M.to_json(M.environment({ me_db_api = { category_by_weapon_CLSID = 'x' } }))")
+                   .decode('utf-8'))['categories']
+    assert c['editor_table'] == {'type': 'string'}
+    c = json.loads(run(lua, 'return M.to_json(M.environment(nil))').decode('utf-8'))['categories']
+    assert c == {'editor_table': {'type': 'nil'}, 'names': {}}
+
+
+def test_environment_categories_error_goes_to_errors(lua):
+    code = ("return M.to_json(M.environment({ me_db_api = setmetatable({ plane_by_type = {} }, { __index = function(_, k) "
+            "if k == 'category_by_weapon_CLSID' then error('boom') end end }) }))")
+    e = json.loads(run(lua, code).decode('utf-8'))
+    assert e['categories']['editor_table'] == {'type': 'nil'}
+    assert any(x.startswith('category_by_weapon_CLSID : ') and 'boom' in x for x in e['errors'])
+
+
+def test_categories_same_bytes_under_both_interpreters():
+    out = {}
+    for name in RUNTIMES:
+        rt = build(name)
+        out[name] = rt.execute(b'return M.run()')
+    assert out['lua51'] == out['luajit21']
+
+
+# ------------------------------------------------------------------------------------------------ le lecteur
+def test_reader_on_the_releve_of_the_base_format(tmp_path):
+    """A releve without the new keys (the one of the 4th of December has none): the four new lines say 0, 0, (absent)."""
+    old = tmp_path / 'old.json'
+    old.write_text(json.dumps({'format': 'mission-tools-releve/1', 'aircraft': {}, 'weapons': {},
+                               'sources': {'weapons': 'none'}, 'errors': {}}), encoding='utf-8')
+    code, out, _ = read_cli(old)
+    assert code == 0
+    assert out.splitlines()[-4:] == ['weapons with category: 0', 'weapons with editor category: 0',
+                                     'weapon categories source: (absent)', 'editor categories source: (absent)']
