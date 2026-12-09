@@ -5657,6 +5657,10 @@ select[data-tbm-src] { display: none !important; }
 .tbm-search { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: 6px 10px 8px; border-bottom: 1px solid var(--border); list-style: none; }
 .tbm-search input { display: block; box-sizing: border-box; width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font: 13px var(--font-ui); padding: 6px 8px; border-radius: 4px; margin: 0; }
 .tbm-search input:focus { outline: none; border-color: var(--tbm-accent); }
+.tbm-cats { position: sticky; top: 0; z-index: 2; background: var(--surface); display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--border); list-style: none; }
+.tbm-cat { box-sizing: border-box; min-height: 26px; margin: 0; padding: 3px 8px; font-family: var(--font-ui); font-weight: 500; font-size: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; color: var(--text-2); white-space: nowrap; cursor: pointer; }
+.tbm-cat .c { margin-left: 4px; color: var(--text-dim); }
+.tbm-cat[aria-pressed="true"] { border-color: var(--tbm-accent); color: var(--tbm-accent); background: color-mix(in srgb, var(--tbm-accent) 15%, transparent); }
 .tbm-opt {
   position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 16px 0 18px;
   font-family: var(--font-ui); font-weight: 500; font-size: 12px; letter-spacing: 0; text-transform: none;
@@ -5682,7 +5686,7 @@ select[data-tbm-src] { display: none !important; }
 .tbm-group.tbm-hide { display: none; }
 .tbm-none { padding: 10px 14px; color: var(--text-dim); font-family: var(--font-ui); font-size: 12px; text-align: center; list-style: none; }
 .tbm-none.tbm-hide { display: none; }
-@media (pointer: coarse) { .tbm-opt { min-height: 44px; } .tbm-search input { font-size: 16px; } }
+@media (pointer: coarse) { .tbm-opt { min-height: 44px; } .tbm-search input { font-size: 16px; } .tbm-cat { min-height: 44px; min-width: 44px; } }
 @media (prefers-reduced-motion: reduce) { .tbm-panel { animation: none; } }
 @media print { .tbm-panel { display: none; } }
 `;
@@ -5777,7 +5781,8 @@ function tbmAttach(sel) {
   btn.appendChild(lbl);
   const m = {
     sel: sel, btn: btn, lbl: lbl, panel: null, active: -1, actLi: null, type: '', typeTimer: 0,
-    x0: 0, y0: 0, w0: 0, uid: uid, cls: '', lis: [], norm: [], search: null, searchBox: null, none: null
+    x0: 0, y0: 0, w0: 0, uid: uid, cls: '', lis: [], norm: [], search: null, searchBox: null, none: null,
+    cat: '', catBox: null, catBtns: [], glab: []
   };
   sel.parentNode.insertBefore(btn, sel);
   sel.setAttribute('data-tbm-src', '');
@@ -5883,8 +5888,51 @@ function tbmOpen(m) {
     m.search = inp;
     m.searchBox = sl;
   }
+  /* La rangée de catégories : un <select data-tbm-cats="<toutes>"> avec au moins deux groupes et plus de 12 choix groupés */
+  m.catBox = null;
+  m.catBtns = [];
+  const gl0 = [];
+  let gn0 = 0;
+  if (sel.hasAttribute('data-tbm-cats')) {
+    for (let c = sel.firstElementChild; c; c = c.nextElementSibling) {
+      if (c.tagName !== 'OPTGROUP' || !c.label) continue;
+      const n = c.querySelectorAll('option').length;
+      gl0.push({ label: c.label, n: n });
+      gn0 += n;
+    }
+  }
+  if (gl0.length < 2 || gn0 <= 12) gl0.length = 0;
+  if (!gl0.some(g => g.label === m.cat)) m.cat = '';
+  if (gl0.length) {
+    const cl = document.createElement('li');
+    cl.className = 'tbm-cats';
+    cl.setAttribute('role', 'presentation');
+    const mk = (label, n, val) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tbm-cat';
+      b.tabIndex = -1;
+      b.setAttribute('data-cat', val);
+      b.setAttribute('aria-pressed', val === m.cat ? 'true' : 'false');
+      b.appendChild(document.createTextNode(label));
+      if (n !== null) {
+        b.appendChild(document.createTextNode(' '));
+        const c = document.createElement('span');
+        c.className = 'c';
+        c.textContent = String(n);
+        b.appendChild(c);
+      }
+      cl.appendChild(b);
+      m.catBtns.push(b);
+    };
+    mk(sel.getAttribute('data-tbm-cats'), null, '');
+    gl0.forEach(g => mk(g.label, g.n, g.label));
+    ul.appendChild(cl);
+    m.catBox = cl;
+  }
   m.lis = [];
   m.norm = [];
+  m.glab = [];   /* le label du groupe de chaque option, null hors groupe */
   m.grps = [];   /* les titres de groupes : { li, first, last } (index des options du groupe) ; un titre n'est pas une option */
   let grp = null, grpNode = null;
   const frag = document.createDocumentFragment();
@@ -5905,6 +5953,7 @@ function tbmOpen(m) {
       }
     }
     if (grp) grp.last = k;
+    m.glab.push(og && og.label ? og.label : null);
     li.className = 'tbm-opt';
     li.id = 'tbm-' + m.uid + '-' + k;
     li.setAttribute('role', 'option');
@@ -5943,10 +5992,15 @@ function tbmOpen(m) {
   m.none = none;
   ul.addEventListener('keydown', e => tbmKey(m, e));
   /* Avec un champ de recherche, toucher un choix ne prend pas le focus : le clavier virtuel reste ouvert jusqu'au choix */
-  const keepFocus = e => { if (m.search && e.target.closest && e.target.closest('.tbm-opt, .tbm-group')) e.preventDefault(); };
+  const keepFocus = e => {
+    if (!e.target.closest) return;
+    if ((m.search && e.target.closest('.tbm-opt, .tbm-group')) || (m.catBox && e.target.closest('.tbm-cat'))) e.preventDefault();
+  };
   ul.addEventListener('mousedown', keepFocus);
   ul.addEventListener('pointerdown', keepFocus);
   ul.addEventListener('click', e => {
+    const cb = e.target.closest ? e.target.closest('.tbm-cat') : null;
+    if (cb) { tbmSetCat(m, cb.getAttribute('data-cat')); return; }
     const li = e.target.closest ? e.target.closest('.tbm-opt') : null;
     if (!li || li.getAttribute('aria-disabled') === 'true') return;
     tbmChoose(m, Number(li.getAttribute('data-i')));
@@ -5963,9 +6017,13 @@ function tbmOpen(m) {
   TBM.cur = m;
   m.btn.classList.add('tbm-trigger-open');
   m.btn.setAttribute('aria-expanded', 'true');
+  if (m.catBox) {
+    m.catBox.style.top = (m.searchBox ? m.searchBox.offsetHeight : 0) + 'px';
+    if (m.cat !== '') tbmApply(m, '');
+  }
   tbmPlace(m);
   let k0 = sel.selectedIndex;
-  if (k0 < 0 || (opts[k0] && opts[k0].disabled)) k0 = tbmFirst(m, 1);
+  if (k0 < 0 || !tbmOk(m, k0)) k0 = tbmFirst(m, 1);
   tbmSetActive(m, k0, 'center');
   (m.search || ul).focus({ preventScroll: true });
 }
@@ -5988,9 +6046,22 @@ function tbmGroupTop(ul) {
 function tbmFilter(m, q) {
   if (!m.panel) return;
   const nq = tbmNorm(q.trim()), opts = m.sel.options;
+  const first = tbmApply(m, q);
+  m.panel.scrollTop = 0;
+  tbmPlace(m);
+  if (nq === '') {
+    let k0 = m.sel.selectedIndex;
+    if (k0 < 0 || !tbmOk(m, k0)) k0 = tbmFirst(m, 1);
+    tbmSetActive(m, k0, 'center');
+  } else tbmSetActive(m, first, true);
+}
+
+/* Masque ce qui ne répond ni à la saisie ni à la catégorie choisie ; rend le premier choix visible non désactivé (-1 : aucun) */
+function tbmApply(m, q) {
+  const nq = tbmNorm(q.trim()), opts = m.sel.options;
   let first = -1, vis = 0;
   for (let k = 0; k < m.lis.length; k++) {
-    const hide = nq !== '' && m.norm[k].indexOf(nq) < 0;
+    const hide = (nq !== '' && m.norm[k].indexOf(nq) < 0) || (m.cat !== '' && m.glab[k] !== null && m.glab[k] !== m.cat);
     if (hide !== m.lis[k].classList.contains('tbm-hide')) m.lis[k].classList.toggle('tbm-hide', hide);
     if (!hide) { vis++; if (first < 0 && !opts[k].disabled) first = k; }
   }
@@ -6001,13 +6072,15 @@ function tbmFilter(m, q) {
     if (any === g.li.classList.contains('tbm-hide')) g.li.classList.toggle('tbm-hide', !any);
   }
   tbmGroupTop(m.panel);
-  m.panel.scrollTop = 0;
-  tbmPlace(m);
-  if (nq === '') {
-    let k0 = m.sel.selectedIndex;
-    if (k0 < 0 || (opts[k0] && opts[k0].disabled)) k0 = tbmFirst(m, 1);
-    tbmSetActive(m, k0, 'center');
-  } else tbmSetActive(m, first, true);
+  return first;
+}
+
+/* Toucher un bouton de la rangée : la catégorie ('' : toutes) se pose, la liste se refiltre avec la saisie et revient en haut */
+function tbmSetCat(m, c) {
+  if (!m.panel || !m.catBox) return;
+  m.cat = c;
+  m.catBtns.forEach(b => b.setAttribute('aria-pressed', b.getAttribute('data-cat') === c ? 'true' : 'false'));
+  tbmFilter(m, m.search ? m.search.value : '');
 }
 
 /* Sous le bouton (4 px), bord gauche aligné, au moins aussi large, à 8 px au moins des bords de la fenêtre ;
@@ -6061,14 +6134,15 @@ function tbmSetActive(m, k, reveal) {
   li.classList.add('active');
   p.setAttribute('aria-activedescendant', li.id);
   if (!reveal) return;
-  const sh = m.searchBox ? m.searchBox.offsetHeight : 0;
+  const sh = (m.searchBox ? m.searchBox.offsetHeight : 0) + (m.catBox ? m.catBox.offsetHeight : 0);
   const pv = li.previousElementSibling;
   const t = (pv && pv.classList.contains('tbm-group') && !pv.classList.contains('tbm-hide') ? pv : li).offsetTop, h = li.offsetTop + li.offsetHeight - t;
   if (k === tbmFirst(m, 1) && !m.search) p.scrollTop = 0;
   else if (t - sh < p.scrollTop) p.scrollTop = Math.max(0, t - sh);
   else if (t + h > p.scrollTop + p.clientHeight) p.scrollTop = reveal === 'center' ? Math.max(0, t - (p.clientHeight - h) / 2) : t + h - p.clientHeight;
-  if (m.searchBox && p.scrollTop > 0) {   /* le champ collé couvre le haut : le choix ne passe jamais dessous (le remplissage de la liste y compte) */
-    const over = m.searchBox.getBoundingClientRect().bottom - li.getBoundingClientRect().top;
+  const cover = m.catBox || m.searchBox;
+  if (cover && p.scrollTop > 0) {   /* le champ (et la rangée) collé couvre le haut : le choix ne passe jamais dessous (le remplissage de la liste y compte) */
+    const over = cover.getBoundingClientRect().bottom - li.getBoundingClientRect().top;
     if (over > 0.5) p.scrollTop = Math.max(0, p.scrollTop - over);
   }
 }
@@ -6128,6 +6202,8 @@ function tbmClose(refocus) {
   m.norm = [];
   m.search = null;
   m.searchBox = null;
+  m.catBox = null;
+  m.catBtns = [];
   m.btn.classList.remove('tbm-trigger-open');
   m.btn.setAttribute('aria-expanded', 'false');
   if (refocus) m.btn.focus({ preventScroll: true });

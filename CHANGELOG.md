@@ -11,6 +11,11 @@ Each release is a GitHub release tagged `MT-V<major>.<minor>.<patch>` (up to 2.0
 
 The version shows once, at the bottom of the home screen: a released file shows its release number (`MT-V2.1.0`); between two releases, the hosted version shows its build number — `MT-V2.1.0+3` is the third update since 2.1.0.
 
+## Unreleased
+
+**Loadout Editor: stores by category**
+- In the *Compose a loadout* window, each station's list ranks its stores by category, in the DCS mission editor's order and names: BOMBS, AG MISSILES, ROCKETS, AA MISSILES, FUEL TANKS, PODS, then OTHER. A list of more than 12 stores in two categories or more opens with a row of categories: choosing one keeps only its stores, alongside the search.
+
 ## MT-V2.3.0 — 2026-12-05
 
 **Radio and aircraft names**

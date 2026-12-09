@@ -35,7 +35,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.3.0'
-DEV_BUILD   = 0   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 1   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -112,6 +112,7 @@ COUNTRY_VEHICLES_JSON = 'data/country_vehicles.json'
 COUNTRY_VEHICLES_MODULE = 'modules/dcs_ground_unit_swapper.html'
 LOADOUT_RULES_JSON = 'data/loadout_rules.json'
 AIRPORT_NAMES_JSON = 'data/airport_names.json'
+WEAPON_CATEGORIES_JSON = 'data/weapon_categories.json'
 
 # Tables de données copiées en ligne dans le Loadout Editor : (libellé, fichier de référence, constante, marqueur)
 INLINE_TABLES = (
@@ -123,6 +124,7 @@ INLINE_TABLES = (
     ('table des pays et de leurs types', COUNTRY_TYPES_JSON, 'COUNTRY_TYPES', 'COUNTRY_TYPES'),
     ('table des règles d\'emport du jeu', LOADOUT_RULES_JSON, 'PAYLOAD_GAME_RULES', 'PAYLOAD_GAME_RULES'),
     ('table des noms d\'aérodromes', AIRPORT_NAMES_JSON, 'AIRPORT_NAMES', 'AIRPORT_NAMES'),
+    ('table des catégories d\'armes', WEAPON_CATEGORIES_JSON, 'WEAPON_CATEGORIES', 'WEAPON_CATEGORIES'),
 )
 
 
