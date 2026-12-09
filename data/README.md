@@ -69,6 +69,22 @@ Table `DCS aircraft type -> pylons -> weapons each pylon accepts`, used by the *
   Without `--releve` and `--reference` the table is pydcs's alone. Running it again on the same files rewrites the same bytes.
 - **Copy inside the module**: `modules/dcs_loadout_editor.html` carries the same table between the markers `/* AIRCRAFT_PYLONS:BEGIN */` and `/* AIRCRAFT_PYLONS:END */`. `build_mission_tools.py` stops the build if that copy differs from `aircraft_pylons.json`.
 
+## weapon_categories.json
+
+Table `CLSID -> category of the mission editor's menu` (bombs, missiles, rockets...), used to sort the list of weapons of a station. Only the CLSID of `aircraft_pylons.json` the survey gives a category to are in the table; a CLSID missing from it has no known category, and the reader puts it apart.
+
+- **Shape**: `{"format": "mission-tools-weapon-categories/1", "dcs_version": "...", "categories": [{"id", "editor", "number"}, ...], "clsids": {"<CLSID>": "<category id>", ...}}`. `categories` holds one entry per category found: `id` is the identifier of the editor (`BOMBS`, `MISSILES`, `ROCKETS`, `AIR-TO-AIR`, `FUEL TANKS`, `PODS`, `CLEAN`), `editor` the label of its menu (`AG MISSILES`, `AA MISSILES`, `REMOVE PYLON`...), `number` the category number the weapons carry (`null` when they carry none, as `CLEAN`); they are ordered by `number`, then the ones without a number by `id`. `clsids` is sorted by CLSID and each value is an `id` of `categories`.
+- **Source**: the survey of the DCS World 2.9.32 mission editor ([`tools/releve_dcs/`](../tools/releve_dcs/)): `weapon_categories[CLSID].editor` and `.category`, from `me_db_api.category_by_weapon_CLSID`.
+- **Licence**: none added; these are facts read in the game, as for `aircraft_masses.json`.
+- **Regenerate** (`releve_dcs.json` is the survey file):
+
+  ```
+  python3 -I tools/gen_weapon_categories.py --releve releve_dcs.json
+  ```
+
+  The generator stops (exit code 1) if a category carries two different numbers or two labels. A CLSID of `aircraft_pylons.json` the survey does not categorize is not written (the console lists them). Running it again on the same files rewrites the same bytes.
+- **Copy inside a module**: none yet; no module reads this table.
+
 ## aircraft_views.json
 
 Table `DCS aircraft type -> front view`, used by the **Loadout Editor** to show where each station is: the drawing (SVG text), its `viewBox`, the attachment point of each station in `viewBox` units, and the stations that are off the view. 45 types have a view: every aircraft of the DCS Reference Guide v35 that the editor knows.

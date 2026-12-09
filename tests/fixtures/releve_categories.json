@@ -1,0 +1,14 @@
+{
+ "format": "mission-tools-releve/1",
+ "dcs_version": "9.9.9.1",
+ "weapon_categories": {
+  "CL_Z_BOMB": {"category": 1, "editor": {"Name": "BOMBS", "DisplayName": "BOMBS", "Launchers": "<trop>"}},
+  "CL_A_BOMB": {"editor": {"Name": "BOMBS", "DisplayName": "BOMBS"}},
+  "CL_MSL": {"category": 2, "editor": {"Name": "MISSILES", "DisplayName": "AG MISSILES"}},
+  "CL_AAM": {"category": 4, "editor": {"Name": "AIR-TO-AIR", "DisplayName": "AA MISSILES"}},
+  "CL_CLEAN": {"editor": {"Name": "CLEAN", "DisplayName": "REMOVE PYLON"}},
+  "CL_ODD": {"category": 7, "editor": {"Name": "ZZ-NOTHING", "DisplayName": "ZZ"}},
+  "CL_NOEDITOR": {"category": 1},
+  "CL_OUTSIDE": {"category": 3, "editor": {"Name": "ROCKETS", "DisplayName": "ROCKETS"}}
+ }
+}
