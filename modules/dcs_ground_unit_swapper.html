@@ -128,8 +128,8 @@
     @media (pointer: coarse) { .header-lang-btn { min-width: 44px; min-height: 44px; } }
     .header-lang-btn svg { display: block; width: 22px; height: 15px; border: 1px solid rgba(0,0,0,.35); }
 
-    /* ── En-tête sur deux lignes sous 560 px (même dessin dans les quatre outils) ── */
-    @media (max-width: 560px) {
+    /* ── En-tête sur deux lignes au palier compact (même dessin dans les quatre outils) ── */
+    @media (max-width: 719px) {
       #app-header { flex-wrap: wrap; padding: 8px 10px; gap: 0 8px; }
       #app-header .mt-back-injected { margin-right: 0 !important; }
       #app-header .header-logo { flex-shrink: 0; white-space: nowrap; }
@@ -298,7 +298,7 @@
       cursor: pointer;
     }
     #bulk-fold:focus-visible { outline: 2px solid var(--olive); outline-offset: -2px; }
-    @media (max-width: 600px) { #bulk-fold { display: flex; } }
+    @media (max-width: 719px) { #bulk-fold { display: flex; } }
     #bulk-bar[hidden] { display: none; }
     #bulk-bar {
       background: var(--surface-2);
@@ -600,16 +600,16 @@
     .combobox-cell-value { flex: 1; margin-right: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .combobox-cell-value.placeholder { color: var(--text-dim); }
 
-    /* ── Cellule du type actuel ; le groupe repris dans la cellule de l'unité ne se montre que sous 560 px ───────── */
+    /* ── Cellule du type actuel ; le groupe repris dans la cellule de l'unité ne se montre qu'au palier compact ───────── */
     .td-type { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
     .u-grp { display: none; }
     .u-sum, .mph-short { display: none; }
 
-    /* ── Écran étroit : sous 860 px, Coalition et Famille (en-têtes et cellules) sont masquées — les filtres les donnent —
-       et le groupe, l'unité et le type actuel passent à la ligne au lieu d'être coupés ─────────────────────────────── */
-    @media (max-width: 860px) {
-      #units-table th:nth-child(2), #units-table th:nth-child(4),
-      #units-table td:nth-child(2), #units-table td:nth-child(4) { display: none; }
+    /* ── Palier intermédiaire : Famille (en-tête et cellules) est masquée — son filtre la donne — et le groupe, l'unité et le type
+       actuel passent à la ligne au lieu d'être coupés ; Coalition (la pastille de camp) reste à tous les paliers (I7) ───────── */
+    @media (min-width: 720px) and (max-width: 1023px), (orientation: portrait) and (min-width: 720px) and (max-width: 1079px) {
+      #units-table th:nth-child(4),
+      #units-table td:nth-child(4) { display: none; }
       #units-table td.readonly { min-width: 70px; white-space: normal; overflow-wrap: anywhere; }
       .td-type { min-width: 100px; max-width: none; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
     }
@@ -618,12 +618,12 @@
     @media (pointer: coarse) { .chip { display: inline-flex; align-items: center; } }
 
     #mph-scrim, #mph-sheet { display: none; }
-    /* ── Téléphone (sous 600 px) : les filtres et « Modifier en une fois » se déplient sous la rangée de pastilles (deux champs par
+    /* ── Téléphone (palier compact) : les filtres et « Modifier en une fois » se déplient sous la rangée de pastilles (deux champs par
        rangée) ; plus d'en-tête de tableau : chaque unité est une carte — la case à gauche (44 × 44), le nom de l'unité et, atténué,
        son groupe ; dessous, le type · le skill (à l'accent quand ils sont changés) ; « › » à droite ; un trait à l'accent à gauche
        d'une carte modifiée. Un appui sur la carte ouvre le volet du bas, où se règlent le nouveau type et le skill : les cellules
        de la carte y sont posées telles quelles, avec leurs listes et leurs ↺. Aucune valeur coupée : tout passe à la ligne. ── */
-    @media (max-width: 600px) {
+    @media (max-width: 719px) {
       #filters-bar { padding: 6px 10px; }
       .filter-group { flex: 1 1 140px; }
       #filters-bar .filter-group--chips { flex: 1 1 100%; }
@@ -641,14 +641,15 @@
       #table-container { overflow-x: hidden; }
       #units-table, #units-table thead, #units-table tbody { display: block; }
       #units-table thead { display: none; }
-      #units-table tbody tr { display: grid; grid-template-columns: 44px minmax(0, 1fr) 32px; align-items: center; min-height: 60px; padding: 4px 0;
+      #units-table tbody tr { display: grid; grid-template-columns: 44px auto minmax(0, 1fr) 32px; align-items: center; min-height: 60px; padding: 4px 0;
         border-bottom: 1px solid var(--border); cursor: pointer; }
-      #units-table tbody tr::after { content: '›'; grid-column: 3; color: var(--text-dim); font-size: 22px; line-height: 1; text-align: center; }
+      #units-table tbody tr::after { content: '›'; grid-column: 4; color: var(--text-dim); font-size: 22px; line-height: 1; text-align: center; }
       #units-table tbody tr.row-modified { background: color-mix(in srgb, var(--accent) 4%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
       #units-table tbody td { display: none; min-width: 0; padding: 0; border: 0; background: none; }
       #units-table tbody tr:hover td, #units-table tbody tr:hover td.readonly, #units-table tbody tr.row-modified td { background: none; }
       #units-table tbody td:nth-child(1) { display: flex; grid-column: 1; align-items: center; justify-content: center; }
-      #units-table tbody td.td-unit { display: block; grid-column: 2; padding: 4px 0; color: var(--text); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+      #units-table tbody td:nth-child(2) { display: flex; grid-column: 2; align-items: center; margin-right: 8px; }
+      #units-table tbody td.td-unit { display: block; grid-column: 3; padding: 4px 0; color: var(--text); font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
       .u-grp { display: inline; margin-left: 2px; color: var(--text-dim); font-size: 12px; }
       .u-grp::before { content: '·'; margin-left: 4px; }
       .u-sum { display: block; margin-top: 2px; color: var(--text-2); font-size: 13px; }
@@ -784,7 +785,7 @@
     </div>
   </div>
 
-  <!-- Bulk edit bar (repliable sous 560 px) -->
+  <!-- Bulk edit bar (repliable au palier compact) -->
   <button type="button" id="bulk-fold" aria-expanded="false">
     <span class="mtb-chev" aria-hidden="true"></span><span data-i18n="bulk.fold">Modifier en une fois</span><span class="mph-short" data-i18n="bulk.chip">En une fois</span>
   </button>
@@ -4765,7 +4766,7 @@ function renderTable(rows) {
   if (typeof phoneSheetSync === 'function') phoneSheetSync();
 }
 
-// Le résumé d'une unité sous 600 px (type · skill, à l'accent ce qui est changé, le nouveau type suivi de ↺) ; caché au-dessus.
+// Le résumé d'une unité au palier compact (type · skill, à l'accent ce qui est changé, le nouveau type suivi de ↺) ; caché au-dessus.
 function unitSummary(unit, edit) {
   const typeChg = edit.newType !== undefined, skillChg = edit.newSkill !== undefined;
   const skill = escHtml(skillChg ? edit.newSkill : unit.skill);
@@ -4792,8 +4793,9 @@ document.getElementById('btn-lang').addEventListener('click', () => {
   setLang(CURRENT_LANG === 'fr' ? 'en' : 'fr');
 });
 
-// Filtres repliables : ouverts au démarrage sur un écran large (≥ 768 px), repliés sinon ; ensuite seul le geste de
-// l'utilisateur change l'état, et rien n'est mémorisé.
+// Filtres repliables : ouverts au démarrage aux paliers large et grand écran, repliés au compact et à l'intermédiaire ; ensuite seul le
+// geste de l'utilisateur change l'état, et rien n'est mémorisé. L'état de départ est posé en fin de script (mph, le bloc du téléphone,
+// est défini plus bas).
 function setFiltersFold(open) {
   document.getElementById('filters-bar').hidden = !open;
   document.getElementById('filters-fold').setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -4801,20 +4803,17 @@ function setFiltersFold(open) {
 document.getElementById('filters-fold').addEventListener('click', () => {
   setFiltersFold(document.getElementById('filters-fold').getAttribute('aria-expanded') !== 'true');
 });
-setFiltersFold(window.innerWidth >= 768);
 
-// « Modifier en une fois » : fermé par défaut sous 600 px (même signe de repli que les filtres, rien n'est mémorisé) ; au-dessus,
-// l'en-tête n'est pas affiché et la barre est toujours là.
-const bulkNarrow = window.matchMedia('(max-width: 600px)');
+// « Modifier en une fois » : fermé par défaut au palier compact (même signe de repli que les filtres, rien n'est mémorisé) ; au-dessus,
+// l'en-tête n'est pas affiché et la barre est toujours là. Le palier est celui du bloc du téléphone (mph.phone) ; l'état de départ et
+// l'écouteur sont posés en fin de script.
 function setBulkFold(open) {
-  document.getElementById('bulk-bar').hidden = bulkNarrow.matches && !open;
+  document.getElementById('bulk-bar').hidden = mph.phone.matches && !open;
   document.getElementById('bulk-fold').setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 document.getElementById('bulk-fold').addEventListener('click', () => {
   setBulkFold(document.getElementById('bulk-fold').getAttribute('aria-expanded') !== 'true');
 });
-bulkNarrow.addEventListener('change', () => setBulkFold(document.getElementById('bulk-fold').getAttribute('aria-expanded') === 'true'));
-setBulkFold(false);
 
 // ═══════════════════════════════════════════════════════════════
 // EVENT DELEGATION — click sur le tableau (attaché UNE SEULE FOIS)
@@ -5590,7 +5589,7 @@ window.addEventListener('resize', () => {
 #mtb-toast.error   { --mtb-c: var(--error); }
 #mtb-toast .mtb-ico { flex-shrink: 0; display: flex; color: var(--mtb-c, var(--accent)); }
 #mtb-toast.show.warn, #mtb-toast.show.error { pointer-events: auto; cursor: pointer; }
-@media (max-width: 560px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
+@media (max-width: 719px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
 /* ── erreur au champ ── */
 .mtb-field-err { border-color: var(--error) !important; }
 .mtb-field-msg { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--error);
@@ -6518,16 +6517,19 @@ function tbmScrolled(e) {
 }
 /* ===== FIN DES LISTES DEROULANTES ===== */
 
-/* ===== TELEPHONE (SOUS 600 PX) ===== */
-/* Téléphone : sous 600 px de large, l'en-tête sur une ligne, la rangée de pastilles, la barre du bas sur une rangée et son menu ⋯.
+/* ===== TELEPHONE (PALIER COMPACT) ===== */
+/* Téléphone : au palier compact (moins de 720 px), l'en-tête sur une ligne, la rangée de pastilles, la barre du bas sur une rangée et son menu ⋯.
    Une condition, suivie en direct ; au-dessus, rien ne change. Les textes passent par t() (footer.more, filter.title). */
 (function () {
-  const mq = window.matchMedia('(max-width: 600px)');
+  /* Les deux requêtes de largeur de la suite que les modules reprennent (I1) : le palier compact ; le palier intermédiaire et en dessous. */
+  const COMPACT = '(max-width: 719px)';
+  const AU_PLUS_INTER = '(max-width: 1023px), (orientation: portrait) and (max-width: 1079px)';
+  const mq = window.matchMedia(COMPACT);
   const byId = id => document.getElementById(id);
   const MPH_CSS = `
 /* hors téléphone : ce que le bloc ajoute ne s'affiche pas */
 #mph-chips, .mph-more, .mph-n, .mph-checkall { display: none; }
-@media (max-width: 600px) {
+@media (max-width: 719px) {
   /* ── en-tête : une ligne, 56 px au plus ── */
   #app-header { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 4px 8px; min-height: 0; }
   #app-header::after { display: none; }
@@ -6570,7 +6572,7 @@ function tbmScrolled(e) {
   .mph-more .mtb-menu { min-width: 260px; }
   .mph-more .mtb-menu > hr { flex: 0 0 auto; margin: 0; border: 0; border-top: 1px solid var(--border); }
 
-  /* ── « Tout cocher » : la case de l'en-tête du tableau (caché sous 600 px) passe en tête de la barre d'information, avec son libellé ── */
+  /* ── « Tout cocher » : la case de l'en-tête du tableau (caché au palier compact) passe en tête de la barre d'information, avec son libellé ── */
   .mph-checkall { display: flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding-right: 12px; color: var(--text-dim); font-size: 13px; cursor: pointer; }
 
   /* ── cases à cocher : 44 × 44, la case dessinée au centre ── */
@@ -6592,7 +6594,7 @@ function tbmScrolled(e) {
 
   function mphLabel() { return t('footer.more'); }
 
-  /* ── ⋯ : le bouton et son menu, dans la barre du bas (cachés au-dessus de 600 px) ── */
+  /* ── ⋯ : le bouton et son menu, dans la barre du bas (cachés au-dessus du palier compact) ── */
   function buildMore() {
     const bar = byId('modifications-bar'), save = byId('btn-save');
     if (!bar || !save || moreBtn) return;
@@ -6742,8 +6744,8 @@ function tbmScrolled(e) {
     placeRow();
     return b;
   }
-  /* « Tout cocher » : sous 600 px l'en-tête du tableau est caché ; sa case (la même, mêmes écouteurs, même état indéterminé) se pose
-     en tête de la barre d'information, dans un libellé touchable ; elle est remise dans l'en-tête au-dessus de 600 px. */
+  /* « Tout cocher » : au palier compact l'en-tête du tableau est caché ; sa case (la même, mêmes écouteurs, même état indéterminé) se pose
+     en tête de la barre d'information, dans un libellé touchable ; elle est remise dans l'en-tête au-dessus du palier compact. */
   function placeCheckAll() {
     const c = checkAllNode;
     if (!c) return;
@@ -6805,6 +6807,8 @@ function tbmScrolled(e) {
     new MutationObserver(texts).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
   window.mph = {
+    COMPACT: COMPACT,
+    AU_PLUS_INTER: AU_PLUS_INTER,
     phone: mq,
     row: ensureRow,
     chip: chip,
@@ -6876,8 +6880,8 @@ initListes({
   search: function() { return [t('combo.search.ph'), t('combo.noResult')]; }
 });
 
-// Téléphone (sous 600 px) : la rangée du GUS — « Filtres (n) », « En une fois », le compteur x / n — et le volet du bas d'une unité.
-// Les trois éléments de la base sont posés dans la rangée sous 600 px et rendus à leur place au-dessus ; le volet reprend les
+// Téléphone (palier compact) : la rangée du GUS — « Filtres (n) », « En une fois », le compteur x / n — et le volet du bas d'une unité.
+// Les trois éléments de la base sont posés dans la rangée au palier compact et rendus à leur place au-dessus ; le volet reprend les
 // cellules « nouveau type » et « skill » de la carte ouverte (position fixe, sur le volet) : leurs listes et leurs ↺ sont ceux de la base.
 let phoneOpenId = null, phoneSheet = null, phoneScrim = null;
 // Les cellules de la carte se retrouvent par leur contenu, pas par leur rang : le type actuel (.td-type), le nouveau type (celle qui
@@ -6937,6 +6941,10 @@ function phoneSheetSync() {
   mph.checkAll($('chk-all'), $('table-info-bar'), 'table.checkAll');
   mph.dock(document.querySelector('#table-info-bar .display-count'), { title: true });
   mph.countOn(fold, function() { return countActiveFilters() + (UI_STATE.showModifiedOnly ? 1 : 0); });
+  // L'état de départ des deux replis, selon le palier : filtres ouverts au large et au-delà, « Modifier en une fois » fermé au compact.
+  setFiltersFold(!window.matchMedia(mph.AU_PLUS_INTER).matches);
+  mph.phone.addEventListener('change', function() { setBulkFold($('bulk-fold').getAttribute('aria-expanded') === 'true'); });
+  setBulkFold(false);
 
   phoneScrim = document.createElement('div');
   phoneScrim.id = 'mph-scrim';

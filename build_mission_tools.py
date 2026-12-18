@@ -621,6 +621,54 @@ def check_pays_block():
         print(f'  [OK] Bloc du déplacement de pays identique à pays_block.py ({src})')
 
 
+# ── Les paliers de largeur (I1) ──────────────────────────────────────────────────────────────────────────────────────────
+# Quatre paliers pour toute la suite : compact (< 720 px), intermédiaire (720 à 1 023 px ; en portrait jusqu'à 1 079 px), large (1 024 à
+# 1 599 px), grand écran (≥ 1 600 px). Une largeur de requête ne peut donc valoir que 719, 720, 1023, 1079 ou 1600 px.
+PALIERS_PX = (719, 720, 1023, 1079, 1600)
+PALIERS_WIDTH_RE = re.compile(r'\(\s*(?:max|min)-width\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*px\s*\)')
+PALIERS_INNERWIDTH_RE = re.compile(r'(?:\binnerWidth\s*[<>]=?\s*-?[0-9])|(?:[0-9]\s*[<>]=?\s*(?:window\.)?\binnerWidth\b)')
+
+
+def check_paliers_text(text, label, skip=None):
+    """Chaque `(max-width: Npx)` ou `(min-width: Npx)` de `text` (requête @media ou chaîne de matchMedia) doit valoir 719, 720, 1023,
+    1079 ou 1600 ; aucune comparaison de innerWidth à un nombre (les égalités `=== m.w0` des listes restent). `skip` : (début, fin) d'un
+    passage à ne pas lire (les modules encodés du shell). Rend le message d'erreur (fichier et ligne), ou None."""
+    def line_of(i):
+        return text.count('\n', 0, i) + 1
+    def skipped(i):
+        return skip is not None and skip[0] <= i < skip[1]
+    for m in PALIERS_WIDTH_RE.finditer(text):
+        if skipped(m.start()):
+            continue
+        if float(m.group(1)) not in PALIERS_PX:
+            return (f'{label}, ligne {line_of(m.start())} : « {m.group(0)} » n\'est pas une largeur de palier '
+                    f'(seuls 719, 720, 1023, 1079 et 1600 px sont permis)')
+    for m in PALIERS_INNERWIDTH_RE.finditer(text):
+        if skipped(m.start()):
+            continue
+        return (f'{label}, ligne {line_of(m.start())} : « {m.group(0)} » compare innerWidth à un nombre '
+                f'(une largeur se lit par matchMedia, sur un palier)')
+    return None
+
+
+def check_paliers():
+    """Garde des paliers : les quatre modules et les blocs communs (*_block.py) ne portent que les largeurs des quatre paliers
+    (le shell construit est gardé de même dans main()). Sinon le build s'arrête avant toute écriture."""
+    files = [mod['src'] for mod in MODULES] + sorted(f for f in os.listdir(SCRIPT_DIR) if f.endswith('_block.py'))
+    for name in files:
+        try:
+            with open(os.path.join(SCRIPT_DIR, name), 'r', encoding='utf-8') as fh:
+                text = fh.read()
+        except OSError as exc:
+            print(f'  [ERREUR] {name} illisible ({exc}) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        err = check_paliers_text(text, name)
+        if err:
+            print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        print(f'  [OK] Largeurs de requête : les quatre paliers seulement ({name})')
+
+
 def build_module_html_js(modules):
     lines = ['const MODULE_HTML = {']
     for i, mod in enumerate(modules):
@@ -1191,9 +1239,9 @@ def build_html(module_html_js, tile_uris, brand_uris):
       pointer-events: none;
     }}
 
-    /* ── Barre du fichier de travail sur deux rangées sous 560 px : le nom passe à la ligne au lieu d'être coupé,
+    /* ── Barre du fichier de travail sur deux rangées au palier compact : le nom passe à la ligne au lieu d'être coupé,
        les boutons sont sur leur propre rangée, à droite. Sa hauteur réelle est reportée dans --wf-bar-h (script). ── */
-    @media (max-width: 560px) {{
+    @media (max-width: 719px) {{
       #wf-bar {{
         height: auto;
         flex-wrap: wrap;
@@ -1214,15 +1262,17 @@ def build_html(module_html_js, tile_uris, brand_uris):
       #wf-bar #wf-btn-load {{ margin-left: auto; }}
     }}
 
-    /* ── Responsive ── */
-    @media (max-width: 768px) {{
-      #cards-grid, #ghost-grid {{
-        grid-template-columns: 1fr;
-        perspective: none;
-      }}
+    /* ── Paliers : intermédiaire et compact (cartes à plat, sans perspective) ── */
+    @media (max-width: 1023px), (orientation: portrait) and (max-width: 1079px) {{
+      #cards-grid, #ghost-grid {{ perspective: none; }}
       .module-card, .module-card.ghost {{ transform: none; }}
     }}
-    @media (max-width: 600px) {{
+    /* Palier intermédiaire : les outils (et les cartes de la feuille de route) deux par deux ; le compact garde ses lignes (plus bas). */
+    @media (min-width: 720px) and (max-width: 1023px), (orientation: portrait) and (min-width: 720px) and (max-width: 1079px) {{
+      #cards-grid, #ghost-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+    }}
+    /* ── Palier compact ── */
+    @media (max-width: 719px) {{
       #landing {{ padding: 20px 14px calc(20px + var(--wf-bar-h)); }}
       .landing-inner {{ gap: 20px; }}
       #landing-insignia {{ width: 96px; height: 96px; }}
@@ -2014,10 +2064,10 @@ def build_html(module_html_js, tile_uris, brand_uris):
       e.returnValue = '';
     }});
 
-    /* Sous 560 px la barre du fichier de travail fait deux rangées (ou plus) : sa hauteur réelle compense le bas de l'accueil. */
+    /* Au palier compact la barre du fichier de travail fait deux rangées (ou plus) : sa hauteur réelle compense le bas de l'accueil. */
     function syncWfBarHeight() {{
       var root = document.documentElement;
-      if (!window.matchMedia('(max-width: 560px)').matches) {{ root.style.removeProperty('--wf-bar-h'); return; }}
+      if (!window.matchMedia('(max-width: 719px)').matches) {{ root.style.removeProperty('--wf-bar-h'); return; }}
       var h = document.getElementById('wf-bar').offsetHeight;
       if (h > 0) root.style.setProperty('--wf-bar-h', h + 'px');
     }}
@@ -2085,6 +2135,7 @@ def main():
     check_parser_block()
     check_pays_block()
     check_shell_only_block()
+    check_paliers()
 
     print('\n[2/4] Encodage modules HTML…')
     module_html_js = build_module_html_js(MODULES)
@@ -2104,6 +2155,12 @@ def main():
         print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
         sys.exit(1)
     print('  [OK] Bloc des icônes identique à icones_block.py (shell construit)')
+    start = html.find(module_html_js)
+    err = check_paliers_text(html, f'{OUT_FILE} (le shell construit)', (start, start + len(module_html_js)))
+    if err:
+        print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    print(f'  [OK] Largeurs de requête : les quatre paliers seulement (le shell construit)')
     shell_text = html.replace(module_html_js, '', 1)
     shell_only_body = build_shell_only_block().replace(SHELL_ONLY_BEGIN, '').replace(SHELL_ONLY_END, '').strip()
     for what, found in (('son marqueur de début', SHELL_ONLY_BEGIN in shell_text), ('son marqueur de fin', SHELL_ONLY_END in shell_text),

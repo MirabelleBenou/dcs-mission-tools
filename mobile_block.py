@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
 """Bloc « TÉLÉPHONE » — une seule source pour les quatre outils de Mission Tools (pas pour le shell).
 
-Rend le texte JavaScript du bloc : ce qui, sous 600 px de large, est commun aux quatre outils. Une seule condition,
-(max-width: 600px), suivie en direct (rotation, téléphone pliable, fenêtre redimensionnée : aucune page n'est rechargée, rien
-n'est perdu). Au-dessus de 600 px, le bloc ne change rien : ce qu'il ajoute est caché, et ce qu'il déplace est remis à sa place.
+Rend le texte JavaScript du bloc : ce qui, au palier compact (moins de 720 px de large), est commun aux quatre outils. Une seule
+condition, celle du palier compact, suivie en direct (rotation, téléphone pliable, fenêtre redimensionnée : aucune page n'est rechargée,
+rien n'est perdu). Au-dessus du palier compact, le bloc ne change rien : ce qu'il ajoute est caché, et ce qu'il déplace est remis à sa place.
 Il porte :
   - l'en-tête sur une ligne (CSS seul) : un chevron vers la gauche (le masque d'un SVG au tracé du chevron-left de Lucide, 44 × 44), sigle, nom du fichier, drapeau (44 × 44) ; le titre est caché ;
   - la rangée de pastilles #mph-chips, sous l'en-tête : une seule rangée, boutons de 44 px de haut ; le repli « Filtres (n) »
     (n = le nombre de filtres qui ne sont pas à leur valeur par défaut) ; les éléments propres à l'outil (compteur, onglets,
-    pastille « En une fois ») y sont posés par l'outil lui-même, et rendus à leur place au-dessus de 600 px ;
+    pastille « En une fois ») y sont posés par l'outil lui-même, et rendus à leur place au-dessus du palier compact ;
   - la barre du bas sur une rangée : compteur, ⋯, « Sauvegarder » (précédé de l'icône de disquette) ; ⋯ ouvre au-dessus de la barre le menu des actions rares
     (le menu .mtb-menu du bloc des messages) : les boutons de la base y sont posés tels quels (même gestionnaire, même état
-    désactivé, mêmes questions) et rendus à leur place au-dessus de 600 px ;
-  - les cases à cocher de #main-ui à 44 × 44.
+    désactivé, mêmes questions) et rendus à leur place au-dessus du palier compact ;
+  - les cases à cocher : au doigt (pointer: coarse) ou au palier compact, une zone de 44 × 44 et une case dessinée de 24 px (I2).
 Points d'entrée, et rien d'autre de public (window.mph) :
-  - mph.phone                      le MediaQueryList (max-width: 600px) ;
+  - mph.COMPACT, mph.AU_PLUS_INTER les deux requêtes de largeur que les modules reprennent (JavaScript) : le palier compact
+                                   (moins de 720 px), et le palier intermédiaire et en dessous (moins de 1 024 px, ou, en portrait, moins de 1 080 px) ;
+  - mph.phone                      le MediaQueryList du palier compact (mph.COMPACT) ;
   - mph.row()                      la rangée #mph-chips (créée au premier appel, première de #main-ui) ;
   - mph.chip({ id, label, box, count })   la pastille de repli « Filtres (n) » : label est une clé de t() ; box l'élément
-                                   replié sous 600 px tant que la pastille n'est pas dépliée ; count() rend n ;
-  - mph.dock(el, { title })        pose un élément existant dans la rangée sous 600 px, et le remet à sa place au-dessus ;
+                                   replié au palier compact tant que la pastille n'est pas dépliée ; count() rend n ;
+  - mph.dock(el, { title })        pose un élément existant dans la rangée au palier compact, et le remet à sa place au-dessus ;
                                    title : son texte complet devient son title (compteur raccourci) ;
   - mph.checkAll(chk, bar, key)    pose la case « tout cocher » (celle de l'en-tête du tableau) en tête de `bar`, avec son libellé t(key),
-                                   sous 600 px, et la remet dans l'en-tête au-dessus ;
+                                   au palier compact, et la remet dans l'en-tête au-dessus ;
   - mph.countOn(el, count)         ajoute « (n) » à une pastille existante ;
   - mph.count(box…)                n par défaut : listes hors de leur première option, recherche non vide, cases cochées ;
   - mph.refresh()                  recalcule les « (n) » ;
@@ -32,19 +34,22 @@ Le bloc est identique à l'octet dans les quatre modules : build_mission_tools.p
 Usage (par le build) : from mobile_block import build_block ; texte = build_block()
 """
 
-BLOCK_BEGIN = '/* ===== TELEPHONE (SOUS 600 PX) ===== */'
+BLOCK_BEGIN = '/* ===== TELEPHONE (PALIER COMPACT) ===== */'
 BLOCK_END = '/* ===== FIN DU TELEPHONE ===== */'
 
 _JS = r"""
-/* Téléphone : sous 600 px de large, l'en-tête sur une ligne, la rangée de pastilles, la barre du bas sur une rangée et son menu ⋯.
+/* Téléphone : au palier compact (moins de 720 px), l'en-tête sur une ligne, la rangée de pastilles, la barre du bas sur une rangée et son menu ⋯.
    Une condition, suivie en direct ; au-dessus, rien ne change. Les textes passent par t() (footer.more, filter.title). */
 (function () {
-  const mq = window.matchMedia('(max-width: 600px)');
+  /* Les deux requêtes de largeur de la suite que les modules reprennent (I1) : le palier compact ; le palier intermédiaire et en dessous. */
+  const COMPACT = '(max-width: 719px)';
+  const AU_PLUS_INTER = '(max-width: 1023px), (orientation: portrait) and (max-width: 1079px)';
+  const mq = window.matchMedia(COMPACT);
   const byId = id => document.getElementById(id);
   const MPH_CSS = `
 /* hors téléphone : ce que le bloc ajoute ne s'affiche pas */
 #mph-chips, .mph-more, .mph-n, .mph-checkall { display: none; }
-@media (max-width: 600px) {
+@media (max-width: 719px) {
   /* ── en-tête : une ligne, 56 px au plus ── */
   #app-header { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 4px 8px; min-height: 0; }
   #app-header::after { display: none; }
@@ -87,7 +92,7 @@ _JS = r"""
   .mph-more .mtb-menu { min-width: 260px; }
   .mph-more .mtb-menu > hr { flex: 0 0 auto; margin: 0; border: 0; border-top: 1px solid var(--border); }
 
-  /* ── « Tout cocher » : la case de l'en-tête du tableau (caché sous 600 px) passe en tête de la barre d'information, avec son libellé ── */
+  /* ── « Tout cocher » : la case de l'en-tête du tableau (caché au palier compact) passe en tête de la barre d'information, avec son libellé ── */
   .mph-checkall { display: flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding-right: 12px; color: var(--text-dim); font-size: 13px; cursor: pointer; }
 
   /* ── cases à cocher : 44 × 44, la case dessinée au centre ── */
@@ -109,7 +114,7 @@ _JS = r"""
 
   function mphLabel() { return t('footer.more'); }
 
-  /* ── ⋯ : le bouton et son menu, dans la barre du bas (cachés au-dessus de 600 px) ── */
+  /* ── ⋯ : le bouton et son menu, dans la barre du bas (cachés au-dessus du palier compact) ── */
   function buildMore() {
     const bar = byId('modifications-bar'), save = byId('btn-save');
     if (!bar || !save || moreBtn) return;
@@ -259,8 +264,8 @@ _JS = r"""
     placeRow();
     return b;
   }
-  /* « Tout cocher » : sous 600 px l'en-tête du tableau est caché ; sa case (la même, mêmes écouteurs, même état indéterminé) se pose
-     en tête de la barre d'information, dans un libellé touchable ; elle est remise dans l'en-tête au-dessus de 600 px. */
+  /* « Tout cocher » : au palier compact l'en-tête du tableau est caché ; sa case (la même, mêmes écouteurs, même état indéterminé) se pose
+     en tête de la barre d'information, dans un libellé touchable ; elle est remise dans l'en-tête au-dessus du palier compact. */
   function placeCheckAll() {
     const c = checkAllNode;
     if (!c) return;
@@ -322,6 +327,8 @@ _JS = r"""
     new MutationObserver(texts).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
   window.mph = {
+    COMPACT: COMPACT,
+    AU_PLUS_INTER: AU_PLUS_INTER,
     phone: mq,
     row: ensureRow,
     chip: chip,

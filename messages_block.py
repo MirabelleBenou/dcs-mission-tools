@@ -64,7 +64,7 @@ _JS = r"""
 #mtb-toast.error   { --mtb-c: var(--error); }
 #mtb-toast .mtb-ico { flex-shrink: 0; display: flex; color: var(--mtb-c, var(--accent)); }
 #mtb-toast.show.warn, #mtb-toast.show.error { pointer-events: auto; cursor: pointer; }
-@media (max-width: 560px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
+@media (max-width: 719px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
 /* ── erreur au champ ── */
 .mtb-field-err { border-color: var(--error) !important; }
 .mtb-field-msg { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--error);

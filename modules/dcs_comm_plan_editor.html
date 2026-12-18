@@ -98,8 +98,8 @@
     @media (pointer: coarse) { .header-lang-btn { min-width: 44px; min-height: 44px; } }
     .header-lang-btn svg { display: block; width: 22px; height: 15px; border: 1px solid rgba(0,0,0,.35); }
 
-    /* ── En-tête sur deux lignes sous 560 px (même dessin dans les quatre outils) ── */
-    @media (max-width: 560px) {
+    /* ── En-tête sur deux lignes au palier compact (même dessin dans les quatre outils) ── */
+    @media (max-width: 719px) {
       #app-header { flex-wrap: wrap; padding: 8px 10px; gap: 0 8px; }
       #app-header .mt-back-injected { margin-right: 0 !important; }
       #app-header .header-logo { flex-shrink: 0; white-space: nowrap; }
@@ -235,13 +235,8 @@
       color: var(--text-dim);
       font-family: var(--font-mono);
     }
-    @media (max-width: 560px) {
-      #filters { padding-left: 10px; padding-right: 10px; }
-      .filter-group { flex: 1 1 140px; }
-      .filter-group select, .filter-group .tbm-trigger, .filter-group input[type="text"] { width: 100%; min-width: 0; }
-    }
-    /* ── Téléphone (sous 600 px) : les filtres, repliés sous « Filtres (n) », se déplient en deux champs par rangée ── */
-    @media (max-width: 600px) {
+    /* ── Téléphone (palier compact) : les filtres, repliés sous « Filtres (n) », se déplient en deux champs par rangée ── */
+    @media (max-width: 719px) {
       #filters { padding-left: 10px; padding-right: 10px; }
       .filter-group { flex: 1 1 140px; }
       .filter-group select, .filter-group .tbm-trigger, .filter-group input[type="text"] { width: 100%; min-width: 0; }
@@ -3491,7 +3486,7 @@ function esc(s) {
 #mtb-toast.error   { --mtb-c: var(--error); }
 #mtb-toast .mtb-ico { flex-shrink: 0; display: flex; color: var(--mtb-c, var(--accent)); }
 #mtb-toast.show.warn, #mtb-toast.show.error { pointer-events: auto; cursor: pointer; }
-@media (max-width: 560px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
+@media (max-width: 719px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
 /* ── erreur au champ ── */
 .mtb-field-err { border-color: var(--error) !important; }
 .mtb-field-msg { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--error);
@@ -4419,16 +4414,19 @@ function tbmScrolled(e) {
 }
 /* ===== FIN DES LISTES DEROULANTES ===== */
 
-/* ===== TELEPHONE (SOUS 600 PX) ===== */
-/* Téléphone : sous 600 px de large, l'en-tête sur une ligne, la rangée de pastilles, la barre du bas sur une rangée et son menu ⋯.
+/* ===== TELEPHONE (PALIER COMPACT) ===== */
+/* Téléphone : au palier compact (moins de 720 px), l'en-tête sur une ligne, la rangée de pastilles, la barre du bas sur une rangée et son menu ⋯.
    Une condition, suivie en direct ; au-dessus, rien ne change. Les textes passent par t() (footer.more, filter.title). */
 (function () {
-  const mq = window.matchMedia('(max-width: 600px)');
+  /* Les deux requêtes de largeur de la suite que les modules reprennent (I1) : le palier compact ; le palier intermédiaire et en dessous. */
+  const COMPACT = '(max-width: 719px)';
+  const AU_PLUS_INTER = '(max-width: 1023px), (orientation: portrait) and (max-width: 1079px)';
+  const mq = window.matchMedia(COMPACT);
   const byId = id => document.getElementById(id);
   const MPH_CSS = `
 /* hors téléphone : ce que le bloc ajoute ne s'affiche pas */
 #mph-chips, .mph-more, .mph-n, .mph-checkall { display: none; }
-@media (max-width: 600px) {
+@media (max-width: 719px) {
   /* ── en-tête : une ligne, 56 px au plus ── */
   #app-header { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 4px 8px; min-height: 0; }
   #app-header::after { display: none; }
@@ -4471,7 +4469,7 @@ function tbmScrolled(e) {
   .mph-more .mtb-menu { min-width: 260px; }
   .mph-more .mtb-menu > hr { flex: 0 0 auto; margin: 0; border: 0; border-top: 1px solid var(--border); }
 
-  /* ── « Tout cocher » : la case de l'en-tête du tableau (caché sous 600 px) passe en tête de la barre d'information, avec son libellé ── */
+  /* ── « Tout cocher » : la case de l'en-tête du tableau (caché au palier compact) passe en tête de la barre d'information, avec son libellé ── */
   .mph-checkall { display: flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding-right: 12px; color: var(--text-dim); font-size: 13px; cursor: pointer; }
 
   /* ── cases à cocher : 44 × 44, la case dessinée au centre ── */
@@ -4493,7 +4491,7 @@ function tbmScrolled(e) {
 
   function mphLabel() { return t('footer.more'); }
 
-  /* ── ⋯ : le bouton et son menu, dans la barre du bas (cachés au-dessus de 600 px) ── */
+  /* ── ⋯ : le bouton et son menu, dans la barre du bas (cachés au-dessus du palier compact) ── */
   function buildMore() {
     const bar = byId('modifications-bar'), save = byId('btn-save');
     if (!bar || !save || moreBtn) return;
@@ -4643,8 +4641,8 @@ function tbmScrolled(e) {
     placeRow();
     return b;
   }
-  /* « Tout cocher » : sous 600 px l'en-tête du tableau est caché ; sa case (la même, mêmes écouteurs, même état indéterminé) se pose
-     en tête de la barre d'information, dans un libellé touchable ; elle est remise dans l'en-tête au-dessus de 600 px. */
+  /* « Tout cocher » : au palier compact l'en-tête du tableau est caché ; sa case (la même, mêmes écouteurs, même état indéterminé) se pose
+     en tête de la barre d'information, dans un libellé touchable ; elle est remise dans l'en-tête au-dessus du palier compact. */
   function placeCheckAll() {
     const c = checkAllNode;
     if (!c) return;
@@ -4706,6 +4704,8 @@ function tbmScrolled(e) {
     new MutationObserver(texts).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
   window.mph = {
+    COMPACT: COMPACT,
+    AU_PLUS_INTER: AU_PLUS_INTER,
     phone: mq,
     row: ensureRow,
     chip: chip,
@@ -4778,7 +4778,7 @@ initListes({
   search: function() { return [t('list.search'), t('list.none')]; }
 });
 
-// Téléphone (sous 600 px) : la rangée de pastilles du CPE — « Filtres (n) » replie les filtres, le compteur de types vient à droite.
+// Téléphone (palier compact) : la rangée de pastilles du CPE — « Filtres (n) » replie les filtres, le compteur de types vient à droite.
 (function () {
   const box = document.getElementById('filters');
   mph.chip({ id: 'mph-filters', label: 'filter.title', box: box, count: function() { return mph.count(box); } });
