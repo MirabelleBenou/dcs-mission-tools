@@ -31,6 +31,12 @@ The version shows once, at the bottom of the home screen: a released file shows 
 - The Loadout Editor writes *▲ MAX* before a mass above the maximum.
 - Softer text and error colours on the dark theme; the home screen takes the gold of the wing's badge.
 
+**Design review, part 3: messages, fields and icons**
+- The suite draws its own line icons instead of emoji, the same on every device; the Ground Unit Swapper marks unit families with NATO-style signs (no more headstone for infantry).
+- A refused entry stays in its field, marked, with the reason just below it; touching the field clears the mark.
+- A success message goes away after 2 seconds; an error stays at least 5 seconds and closes with a tap.
+- Every control shows a 2 px focus outline when reached with the keyboard.
+
 ## MT-V2.4.0 — 2026-12-09
 
 **Loadout Editor: stores by category**

@@ -1040,6 +1040,9 @@ def build_html(module_html_js, tile_uris, brand_uris):
       line-height: 1.5;
     }}
     .card-launch-hint {{
+      display: flex;
+      align-items: center;
+      gap: 6px;
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--card-accent, var(--text-dim));
@@ -1337,7 +1340,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         back:           'Mission Tools',
         loading:        'CHARGEMENT',
         soon:           'À venir',
-        launch:         '► Ouvrir le module',
+        launch:         'Ouvrir le module',
         'desc.cp': 'Éditeur de plan de communication — import/export .miz DCS.',
         'desc.gu': 'Remplacement de véhicules terrestres dans les missions .miz DCS.',
         'desc.wx': 'Édition des conditions météo dans les missions .miz DCS.',
@@ -1377,7 +1380,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         back:           'Mission Tools',
         loading:        'LOADING',
         soon:           'Soon',
-        launch:         '► Open module',
+        launch:         'Open module',
         'desc.cp': 'Communication plan editor — .miz import/export for DCS.',
         'desc.gu': 'Ground vehicle replacement in DCS .miz missions.',
         'desc.wx': 'Weather conditions editor for DCS .miz missions.',
@@ -1785,7 +1788,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
               '<div class="card-name">' + mod.name + '</div>' +
             '</div>' +
             '<div class="card-descriptor">' + t(mod.descKey) + '</div>' +
-            '<div class="card-launch-hint">' + t('launch') + '</div>' +
+            '<div class="card-launch-hint"><span>' + t('launch') + '</span>' + mtbIcon('next') + '</div>' +
           '</div>';
 
         card.addEventListener('click', function() {{ openModule(mod.id); }});
@@ -1901,8 +1904,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
           if (hdr && !hdr.querySelector('.mt-back-injected')) {{
             var back = doc.createElement('button');
             back.className = 'mt-back-injected';
-            back.textContent = '◄ Mission Tools';
-            back.style.cssText = 'font-family:"Roboto Mono",monospace;font-size:12px;cursor:pointer;color:#C9A64A;'
+            back.innerHTML = '<span class="mti-slot">' + window.mtbIcon('back') + '</span><span>Mission Tools</span>';
+            back.style.cssText = 'display:inline-flex;align-items:center;font-family:"Roboto Mono",monospace;font-size:12px;cursor:pointer;color:#C9A64A;'
               + 'background:transparent;border:1px solid #C9A64A;border-radius:3px;padding:4px 10px;'
               + 'margin-right:12px;letter-spacing:.03em;min-height:44px;flex-shrink:0;';
             back.addEventListener('click', goHub);
@@ -1953,7 +1956,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       }} catch(e) {{}}
     }}
 
-    /* « ◄ Mission Tools » : la question s'il y a des modifications, puis l'accueil, affiché une fois revenu sur l'entrée
+    /* « Mission Tools » (précédé du chevron) : la question s'il y a des modifications, puis l'accueil, affiché une fois revenu sur l'entrée
        d'historique de l'accueil ; l'entrée de l'outil est consommée (le popstate qu'il provoque est ignoré). */
     async function goHub() {{
       if (!(await confirmLeaveTool())) return;
@@ -1983,7 +1986,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
     /* Règle, quel que soit le chemin : l'entrée courante est celle d'un outil si et seulement si un outil est affiché, et il
        n'y a jamais plus d'une entrée au-dessus de l'accueil. Le retour du navigateur (geste, bouton, history.back())
-       depuis un outil fait ce que fait « ◄ Mission Tools » : on est déjà revenu à l'entrée de l'accueil ; avec des
+       depuis un outil fait ce que fait « Mission Tools » (le bouton retour) : on est déjà revenu à l'entrée de l'accueil ; avec des
        modifications, la question, après laquelle l'historique est relu avant d'y toucher ; « Rester » ne remet l'entrée
        de l'outil que si elle manque, « Revenir » n'affiche l'accueil qu'une fois revenu sur l'entrée de l'accueil.
        Arriver sur une entrée d'outil sans outil affiché (Avancer) : on revient en arrière en silence. */

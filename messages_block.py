@@ -4,13 +4,27 @@
 Rend le texte JavaScript du bloc : le toast, la fenêtre de confirmation et le sablier de la suite, le CSS du bandeau, la
 police Roboto Mono (@font-face en tête de la chaîne CSS, woff2 en base64, les mêmes octets que Mission Plan), et
 deux gestes communs : le signe de repli (.mtb-chev) et le menu des actions rares de la barre du bas (.mtb-menu-wrap).
-Quatre points d'entrée, et rien d'autre de public :
-  - mtbToast(msg, type)                       type : success, info (défaut), warn, error ;
+Six points d'entrée, et rien d'autre de public :
+  - mtbToast(msg, type)                       type : success, info (défaut), warn, error ; l'icône vient de window.mtbIcon (bloc des
+                                              icônes : success, info, warn, error), au filet de la couleur du type ; durées : success
+                                              2 s, info 3 s, warn 5 s, error 6 s ; une erreur ou un avertissement se ferme d'un
+                                              toucher (pointer-events: auto), success et info ne couvrent jamais un geste (none) ;
   - mtbConfirm({ title, text, ok, cancel })   rend une Promise<boolean> ;
   - mtbSpinner(msg) / mtbSpinnerHide() ;
   - mtbOutName(original, token, ext)          le nom d'un fichier écrit, <nom>_<jeton>_AAAAMMJJ-HHMMSS<ext>, sans empiler les
-                                              suffixes d'un outil à l'autre ; le jeton des .miz est MT, le même pour les quatre outils.
-Le bloc ne dépend d'aucune fonction de la page : les textes lui sont passés déjà traduits. Le CSS est dans le bloc
+                                              suffixes d'un outil à l'autre ; le jeton des .miz est MT, le même pour les quatre outils ;
+  - mtbFieldError(champ, texte)               l'erreur d'une saisie, sous son champ (I8) : pose aria-invalid="true" et la classe
+                                              mtb-field-err sur le champ, écrit juste après lui (après son enveloppe .input-wrap ou
+                                              .combobox, ou la rangée flex (en ligne) qui le porte avec d'autres éléments ; dans la cellule d'un
+                                              tableau qui le porte seul) un <div class="mtb-field-msg"
+                                              role="alert" id="…"> (l'icône error, puis le texte), relie le champ par aria-describedby,
+                                              ne touche pas à la valeur, donne le focus au champ et le fait défiler à l'écran ; un second
+                                              appel sur le même champ remplace le message ;
+  - mtbFieldClear(champ)                      retire la marque, le message et le lien ; le bloc l'appelle de lui-même au premier input
+                                              ou pointerdown sur le champ marqué.
+Le bloc ne dépend d'aucune fonction de la page : les textes lui sont passés déjà traduits. Il se sert de window.mtbIcon (bloc des
+icônes, placé avant lui). Il pose aussi la règle commune du focus au clavier : :focus-visible, contour de 2 px à l'accent,
+décalé de 2 px (I12). Le CSS est dans le bloc
 (chaîne injectée en tête du <head>) ; les éléments #mtb-toast, #mtb-modal et #mtb-spinner sont créés par le bloc en fin de
 <body>. L'accent est la variable --accent, que chaque page pose dans son :root. Le bandeau (.mtb-banner.warn / .info) n'est
 que du CSS : la page y pose ses propres éléments. Le signe de repli est lui aussi du CSS seul : la page pose un
@@ -44,8 +58,16 @@ _JS = r"""
 #mtb-toast.success { --mtb-c: var(--success); }
 #mtb-toast.warn    { --mtb-c: var(--warn); }
 #mtb-toast.error   { --mtb-c: var(--error); }
-#mtb-toast .mtb-ico { flex-shrink: 0; }
+#mtb-toast .mtb-ico { flex-shrink: 0; display: flex; color: var(--mtb-c, var(--accent)); }
+#mtb-toast.show.warn, #mtb-toast.show.error { pointer-events: auto; cursor: pointer; }
 @media (max-width: 560px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
+/* ── erreur au champ ── */
+.mtb-field-err { border-color: var(--error) !important; }
+.mtb-field-msg { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--error);
+  font-size: 12px; line-height: 1.35; }
+.mtb-field-msg .mtb-ico { display: flex; flex: 0 0 auto; padding-top: 1px; }
+/* ── focus au clavier : une règle pour toute la suite ── */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ── fenêtre de confirmation ── */
 #mtb-modal { position: fixed; inset: 0; z-index: 2500; background: rgba(0,0,0,.6);
   display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -97,8 +119,7 @@ html, body { overscroll-behavior-y: contain; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { min-height: 44px !important; min-width: 44px !important; }
 }
 `;
-  const MTB_ICON = { success: '✅', warn: '⚠️', error: '❌', info: '' };
-  const MTB_MS = { success: 3000, info: 3000, warn: 4500, error: 6000 };
+  const MTB_MS = { success: 2000, info: 3000, warn: 5000, error: 6000 };
   let mtbTimer = null;
   let mtbClose = null;   /* ferme la fenêtre ouverte et rend son choix ; null si aucune n'est ouverte */
   let mtbToastEl = null, mtbModalEl = null, mtbSpinEl = null;
@@ -110,6 +131,8 @@ html, body { overscroll-behavior-y: contain; }
     document.head.insertBefore(st, document.head.firstChild);
     const mk = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
     mtbToastEl = document.body.appendChild(mk('<div id="mtb-toast" role="status" aria-live="polite"><span class="mtb-ico"></span><span class="mtb-txt"></span></div>'));
+    /* Une erreur ou un avertissement se ferme d'un toucher ; success et info ont pointer-events: none (jamais touchés). */
+    mtbToastEl.addEventListener('pointerdown', () => { clearTimeout(mtbTimer); mtbToastEl.className = ''; });
     mtbModalEl = document.body.appendChild(mk('<div id="mtb-modal" role="dialog" aria-modal="true" aria-labelledby="mtb-modal-title"><div class="mtb-box"><h2 id="mtb-modal-title"></h2><p></p><div class="mtb-actions"><button type="button" class="mtb-cancel"></button><button type="button" class="mtb-ok"></button></div></div></div>'));
     mtbSpinEl = document.body.appendChild(mk('<div id="mtb-spinner"><div class="mtb-sbox"><div class="mtb-anim"></div><div class="mtb-smsg"></div></div></div>'));
   }
@@ -125,7 +148,7 @@ html, body { overscroll-behavior-y: contain; }
     if (mod && !mod.classList.contains('hidden') && mod.offsetHeight > 0) bar = mod;
     else if (wf && !wf.classList.contains('in-module') && wf.offsetHeight > 0) bar = wf;
     mtbToastEl.style.setProperty('--mtb-bottom', (bar ? bar.offsetHeight + 12 : 24) + 'px');
-    mtbToastEl.querySelector('.mtb-ico').textContent = MTB_ICON[type];
+    mtbToastEl.querySelector('.mtb-ico').innerHTML = typeof window.mtbIcon === 'function' ? window.mtbIcon(type) : '';
     const txt = mtbToastEl.querySelector('.mtb-txt');
     txt.textContent = '';
     String(msg == null ? '' : msg).split('\n').forEach((line, i) => {
@@ -238,6 +261,66 @@ html, body { overscroll-behavior-y: contain; }
     b.focus();
   });
 
+  /* Erreur au champ (I8). Le message s'écrit après l'enveloppe du champ (.input-wrap, .combobox, ou la rangée flex qui le porte
+     avec d'autres éléments, un bouton ↺ par exemple), sinon juste après lui (dans la cellule d'un tableau qui le porte seul). La
+     valeur tapée reste dans le champ. */
+  const mtbDesc = new WeakMap();   /* champ → son aria-describedby d'origine (ou null) */
+  let mtbFieldSeq = 0;
+  function mtbFieldMsgOf(field) {
+    const id = field.getAttribute('data-mtb-msg');
+    return id ? document.getElementById(id) : null;
+  }
+  function mtbFieldClear(field) {
+    try {
+      if (!field) return;
+      const msg = mtbFieldMsgOf(field);
+      if (msg) msg.remove();
+      field.classList.remove('mtb-field-err');
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('data-mtb-msg');
+      const d = mtbDesc.get(field);
+      if (d) field.setAttribute('aria-describedby', d); else field.removeAttribute('aria-describedby');
+      mtbDesc.delete(field);
+    } catch (e) {}
+  }
+  function mtbFieldError(field, text) {
+    try {
+      if (!field) return;
+      const again = field.classList.contains('mtb-field-err');
+      const prev = again ? mtbDesc.get(field) : field.getAttribute('aria-describedby');
+      mtbFieldClear(field);
+      mtbDesc.set(field, prev || null);
+      const msg = document.createElement('div');
+      msg.className = 'mtb-field-msg';
+      msg.setAttribute('role', 'alert');
+      msg.id = 'mtb-fmsg-' + (++mtbFieldSeq);
+      const ico = document.createElement('span');
+      ico.className = 'mtb-ico';
+      ico.innerHTML = typeof window.mtbIcon === 'function' ? window.mtbIcon('error') : '';
+      const txt = document.createElement('span');
+      txt.textContent = String(text == null ? '' : text);
+      msg.appendChild(ico); msg.appendChild(txt);
+      let host = field.closest('.input-wrap, .combobox') || field;
+      const par = host.parentNode;
+      if (host === field && par && par.nodeType === 1 && par.children.length > 1) {
+        const cs = getComputedStyle(par);
+        if (/flex/.test(cs.display) && cs.flexDirection.indexOf('row') === 0) host = par;
+      }
+      host.parentNode.insertBefore(msg, host.nextSibling);
+      field.classList.add('mtb-field-err');
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('data-mtb-msg', msg.id);
+      field.setAttribute('aria-describedby', (prev ? prev + ' ' : '') + msg.id);
+      field.focus();
+      if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
+    } catch (e) {}
+  }
+  /* Toucher le champ marqué retire la marque : une frappe (input) ou un toucher (pointerdown). */
+  ['input', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => {
+    const f = e.target && e.target.closest ? e.target.closest('.mtb-field-err') : null;
+    if (f) mtbFieldClear(f);
+  }, true));
+
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
      forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
      déjà sauvegardé par un outil ne voit pas son nom grandir d'un outil à l'autre. Un nom sans suffixe ne change pas. */
@@ -258,6 +341,8 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbSpinner = mtbShowSpinner;
   window.mtbSpinnerHide = mtbHideSpinner;
   window.mtbOutName = mtbOutName;
+  window.mtbFieldError = mtbFieldError;
+  window.mtbFieldClear = mtbFieldClear;
 })();
 """
 

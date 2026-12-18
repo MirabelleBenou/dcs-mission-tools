@@ -231,6 +231,7 @@ Squadron Ready Room insignia: original artwork of the project; lettering from Os
 - Built for the DCS World virtual aviation community
 - **[pydcs](https://github.com/pydcs/dcs)** 1.0.0 (LGPL-3.0-or-later) is the source of the suite's aircraft data: weapon names, stations and limits in the Loadout Editor, aircraft types and the default radio channels that check the Comm Plan Editor's frequency bands — the tables and their licence are in [`data/`](data/)
 - Front-view drawings in `data/views/`: Goldwolf, DCS Reference Guide — used with permission, not covered by the AGPL licence.
+- Interface icons: **[Lucide](https://lucide.dev)** 1.94.0 (ISC licence), stroke set to 1.75 px; ground unit family signs drawn for the suite after NATO APP-6 symbology.
 - Initial version developed for the **4th VEAW** virtual wing — distributed as generic, public tools
 - A companion to **[DCS Mission Plan](https://github.com/MirabelleBenou/dcs-mission-plan)** (briefings, recon, HQ)
 

@@ -5,11 +5,11 @@ Rend le texte JavaScript du bloc : ce qui, sous 600 px de large, est commun aux 
 (max-width: 600px), suivie en direct (rotation, téléphone pliable, fenêtre redimensionnée : aucune page n'est rechargée, rien
 n'est perdu). Au-dessus de 600 px, le bloc ne change rien : ce qu'il ajoute est caché, et ce qu'il déplace est remis à sa place.
 Il porte :
-  - l'en-tête sur une ligne (CSS seul) : « ◄ » (44 × 44), sigle, nom du fichier, drapeau (44 × 44) ; le titre est caché ;
+  - l'en-tête sur une ligne (CSS seul) : un chevron vers la gauche (le masque d'un SVG au tracé du chevron-left de Lucide, 44 × 44), sigle, nom du fichier, drapeau (44 × 44) ; le titre est caché ;
   - la rangée de pastilles #mph-chips, sous l'en-tête : une seule rangée, boutons de 44 px de haut ; le repli « Filtres (n) »
     (n = le nombre de filtres qui ne sont pas à leur valeur par défaut) ; les éléments propres à l'outil (compteur, onglets,
     pastille « En une fois ») y sont posés par l'outil lui-même, et rendus à leur place au-dessus de 600 px ;
-  - la barre du bas sur une rangée : compteur, ⋯, « 💾 Sauvegarder » ; ⋯ ouvre au-dessus de la barre le menu des actions rares
+  - la barre du bas sur une rangée : compteur, ⋯, « Sauvegarder » (précédé de l'icône de disquette) ; ⋯ ouvre au-dessus de la barre le menu des actions rares
     (le menu .mtb-menu du bloc des messages) : les boutons de la base y sont posés tels quels (même gestionnaire, même état
     désactivé, mêmes questions) et rendus à leur place au-dessus de 600 px ;
   - les cases à cocher de #main-ui à 44 × 44.
@@ -52,7 +52,10 @@ _JS = r"""
   #app-header .mt-back-injected { order: 0; flex: 0 0 44px; box-sizing: border-box; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
     margin: 0 !important; padding: 0 !important; font-size: 0 !important; letter-spacing: 0 !important; line-height: 1;
     display: inline-flex; align-items: center; justify-content: center; }
-  #app-header .mt-back-injected::before { content: '◄'; content: '◄' / ''; font-size: 16px; line-height: 1; }
+  #app-header .mt-back-injected::before { content: ''; display: block; flex: 0 0 auto; width: 16px; height: 16px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat; }
+  #app-header .mt-back-injected .mti-slot { margin: 0 !important; }
   #app-header .header-logo { order: 1; flex: 0 0 auto; }
   #app-header .header-miz { order: 2; flex: 1 1 0; min-width: 0; max-width: none; margin: 0; text-align: left;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -65,7 +68,7 @@ _JS = r"""
   #mph-chips > button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; box-sizing: border-box; width: auto; min-width: 0;
     min-height: 44px; margin: 0; padding: 0 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px;
     color: var(--text); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; white-space: nowrap; cursor: pointer; }
-  #mph-chips > button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  #mph-chips > button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
   #mph-chips .mph-n { display: inline; color: var(--text-dim); }
   #mph-chips .mph-n.on { color: var(--accent); }
   #mph-chips > .display-count, #mph-chips > #filter-count { margin: 0 0 0 auto; padding: 0; border: 0; font-size: 12px; white-space: nowrap; }

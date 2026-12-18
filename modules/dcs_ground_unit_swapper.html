@@ -165,7 +165,8 @@
       border-color: var(--olive);
       background: var(--olive-glow);
     }
-    .drop-icon { font-size: 48px; margin-bottom: 16px; }
+    .drop-icon { font-size: 48px; margin-bottom: 16px; color: var(--accent); line-height: 1; }
+    .mti-slot { margin-right: 6px; }
     .drop-title { font-size: 18px; font-weight: 600; color: var(--olive); margin-bottom: 8px; }
     .drop-sub { color: var(--text-dim); font-size: 13px; }
     @media (max-height: 480px) {
@@ -240,7 +241,7 @@
       outline: none;
       border-color: var(--olive);
     }
-    .filter-group .tbm-trigger:hover, .filter-group .tbm-trigger:focus-visible { outline: none; border-color: var(--tbm-accent); }
+    .filter-group .tbm-trigger:hover, .filter-group .tbm-trigger:focus-visible { border-color: var(--tbm-accent); }
     .filter-group input[type="text"] { min-width: 160px; }
     .filter-group .filter-wide.tbm-trigger { width: 200px; max-width: 200px; }
 
@@ -524,7 +525,7 @@
       max-width: 200px;
     }
     .cell-select:not(.tbm-trigger):focus { outline: none; border-color: var(--olive); }
-    .cell-select.tbm-trigger:hover, .cell-select.tbm-trigger:focus-visible { outline: none; border-color: var(--tbm-accent); }
+    .cell-select.tbm-trigger:hover, .cell-select.tbm-trigger:focus-visible { border-color: var(--tbm-accent); }
     .cell-select.changed {
       border-color: var(--accent);
       background: color-mix(in srgb, var(--accent) 15%, transparent);
@@ -732,11 +733,11 @@
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
 <div id="drop-zone">
   <div class="drop-box" id="drop-box">
-    <div class="drop-icon">🎯</div>
+    <div class="drop-icon" data-mti="fam-armor"></div>
     <div class="drop-title" data-i18n="drop.title">Déposer un fichier .miz ici</div>
     <div class="drop-sub" data-i18n="drop.sub">ou cliquer pour parcourir</div>
   </div>
-  <button class="btn-load" id="btn-browse" data-i18n="drop.btn">📂 Choisir un fichier .miz</button>
+  <button class="btn-load" id="btn-browse"><span class="mti-slot" data-mti="open"></span><span data-i18n="drop.btn">Choisir un fichier .miz</span></button>
   <div class="credits">Based on Mission Tools by MirabelleBenou and the 4th VEAW virtual wing — <a href="https://github.com/MirabelleBenou/dcs-mission-tools" target="_blank" rel="noopener">github.com/MirabelleBenou/dcs-mission-tools</a> · <a href="https://github.com/MirabelleBenou/dcs-mission-tools/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0-or-later</a></div>
   <input type="file" id="file-input" accept=".miz" style="display:none">
 </div>
@@ -755,9 +756,9 @@
       <label class="filter-label" data-i18n="filter.coalition">Coalition</label>
       <select id="filter-coalition" style="max-width:150px">
         <option value="" data-i18n="filter.all">Toutes</option>
-        <option value="blue" data-i18n="filter.coal.blue">🔵 Bleu</option>
-        <option value="red" data-i18n="filter.coal.red">🔴 Rouge</option>
-        <option value="neutrals" data-i18n="filter.coal.neutrals">⚪ Neutres</option>
+        <option value="blue" data-i18n="filter.coal.blue">Bleu</option>
+        <option value="red" data-i18n="filter.coal.red">Rouge</option>
+        <option value="neutrals" data-i18n="filter.coal.neutrals">Neutres</option>
       </select>
     </div>
     <div class="filter-group">
@@ -848,16 +849,16 @@
 <footer id="modifications-bar" class="hidden">
   <div id="mod-count"><strong>0</strong> modification</div>
   <button class="btn-footer" id="btn-revert-all" disabled data-i18n="footer.revertAll" data-i18n-title="footer.revertAll.title">↺ Tout annuler</button>
-  <button class="btn-footer" id="btn-load-new" title="Charger un autre .miz" data-i18n-title="footer.loadNew.title" data-i18n="footer.loadNew">📂 Charger un autre .miz</button>
+  <button class="btn-footer" id="btn-load-new" title="Charger un autre .miz" data-i18n-title="footer.loadNew.title"><span class="mti-slot" data-mti="open"></span><span data-i18n="footer.loadNew">Charger un autre .miz</span></button>
   <div class="mtb-menu-wrap">
     <button type="button" class="btn-footer mtb-menu-btn" aria-haspopup="menu" aria-expanded="false" data-i18n="footer.jsonMenu">Modifications</button>
     <div class="mtb-menu" role="menu" hidden>
-      <button role="menuitem" id="btn-export-json" disabled title="Exporter les modifications en JSON" data-i18n-title="footer.exportJson.title" data-i18n="footer.exportJson">📤 Exporter les modifications</button>
-      <button role="menuitem" id="btn-import-json" title="Importer un fichier JSON de modifications" data-i18n-title="footer.importJson.title" data-i18n="footer.importJson">📥 Importer des modifications</button>
+      <button role="menuitem" id="btn-export-json" disabled title="Exporter les modifications en JSON" data-i18n-title="footer.exportJson.title"><span class="mti-slot" data-mti="export"></span><span data-i18n="footer.exportJson">Exporter les modifications</span></button>
+      <button role="menuitem" id="btn-import-json" title="Importer un fichier JSON de modifications" data-i18n-title="footer.importJson.title"><span class="mti-slot" data-mti="import"></span><span data-i18n="footer.importJson">Importer des modifications</span></button>
     </div>
   </div>
   <input type="file" id="json-file-input" accept=".json" style="display:none">
-  <button class="btn-footer primary" id="btn-save" disabled title="Aucune modification à sauvegarder" data-i18n-title="footer.save.titleDisabled" data-i18n="footer.save">💾 Sauvegarder</button>
+  <button class="btn-footer primary" id="btn-save" disabled title="Aucune modification à sauvegarder" data-i18n-title="footer.save.titleDisabled"><span class="mti-slot" data-mti="save"></span><span data-i18n="footer.save">Sauvegarder</span></button>
 </footer>
 
 <!-- ═══════════════════════════════════════════════════════════════════════ -->
@@ -1040,9 +1041,9 @@ const I18N = {
     'header.noFile':               'Aucun fichier chargé',
     'drop.title':                  'Déposer un fichier .miz ici',
     'drop.sub':                    'ou cliquer pour parcourir',
-    'drop.btn':                    '📂 Choisir un fichier .miz',
-    'family.airdef':               '🚀 AirDef',
-    'family.unarmed':              '📦 Unarmed',
+    'drop.btn':                    'Choisir un fichier .miz',
+    'family.airdef':               'AirDef',
+    'family.unarmed':              'Unarmed',
     'filter.title':                'Filtres',
     'filter.modifiedOnly':         'Modifiées uniquement',
     'filter.none':                 'aucun filtre actif',
@@ -1053,9 +1054,9 @@ const I18N = {
     'coal.blue':                   'Bleu',
     'coal.red':                    'Rouge',
     'coal.neutrals':               'Neutres',
-    'filter.coal.blue':            '🔵 Bleu',
-    'filter.coal.red':             '🔴 Rouge',
-    'filter.coal.neutrals':        '⚪ Neutres',
+    'filter.coal.blue':            'Bleu',
+    'filter.coal.red':             'Rouge',
+    'filter.coal.neutrals':        'Neutres',
     'filter.group':                'Groupe',
     'filter.group.all':            'Tous les groupes',
     'filter.unit':                 'Unité',
@@ -1120,29 +1121,29 @@ const I18N = {
     'table.undo':                  'Annuler',
     'table.typeCell.title':        'Changer le type',
     'spinner.loading':             'Chargement\u2026',
-    'footer.loadNew':              '📂 Charger un autre .miz',
+    'footer.loadNew':              'Charger un autre .miz',
     'footer.loadNew.title':        'Charger un autre .miz',
     'footer.revertAll':            '↺ Tout annuler',
     'footer.revertAll.title':      'Annuler toutes les modifications non sauvegardées',
     'footer.jsonMenu':             'Modifications',
-    'footer.exportJson':           '📤 Exporter les modifications',
+    'footer.exportJson':           'Exporter les modifications',
     'footer.exportJson.title':     'Exporter les modifications en JSON',
-    'footer.importJson':           '📥 Importer des modifications',
+    'footer.importJson':           'Importer des modifications',
     'footer.importJson.title':     'Importer un fichier JSON de modifications',
-    'footer.save':                 '💾 Sauvegarder',
+    'footer.save':                 'Sauvegarder',
     'footer.more':                 'Plus d’actions',
     'footer.save.titleDisabled':   'Aucune modification à sauvegarder',
     'footer.save.titleEnabled.one':   'Sauvegarder {n} modification',
     'footer.save.titleEnabled.other': 'Sauvegarder {n} modifications',
-    'family.armor':   '\uD83D\uDEE1\uFE0F Blindé',
-    'family.arti':    '\uD83C\uDFAF Artillerie',
-    'family.sam':     '\uD83D\uDE80 SAM',
-    'family.radar':   '\uD83D\uDCE1 Radar/EWR',
-    'family.aaa':     '\uD83D\uDCA5 AAA',
-    'family.logi':    '\uD83D\uDE9B Logistique',
-    'family.inf':     '\uD83E\uDEA6 Infanterie',
-    'family.infra':   '\uD83C\uDFD7\uFE0F Infra/C2',
-    'family.unknown': '\u2753 Inconnu',
+    'family.armor':   'Blindé',
+    'family.arti':    'Artillerie',
+    'family.sam':     'SAM',
+    'family.radar':   'Radar/EWR',
+    'family.aaa':     'AAA',
+    'family.logi':    'Logistique',
+    'family.inf':     'Infanterie',
+    'family.infra':   'Infra/C2',
+    'family.unknown': 'Inconnu',
     // Dynamique
     'toast.unitsLoaded.one':   '{n} unit\u00e9 charg\u00e9e depuis {file}',
     'toast.unitsLoaded.other': '{n} unit\u00e9s charg\u00e9es depuis {file}',
@@ -1190,9 +1191,9 @@ const I18N = {
     'header.noFile':               'No file loaded',
     'drop.title':                  'Drop a .miz file here',
     'drop.sub':                    'or click to browse',
-    'drop.btn':                    '📂 Choose a .miz file',
-    'family.airdef':               '🚀 AirDef',
-    'family.unarmed':              '📦 Unarmed',
+    'drop.btn':                    'Choose a .miz file',
+    'family.airdef':               'AirDef',
+    'family.unarmed':              'Unarmed',
     'filter.title':                'Filters',
     'filter.modifiedOnly':         'Modified only',
     'filter.none':                 'no active filter',
@@ -1203,9 +1204,9 @@ const I18N = {
     'coal.blue':                   'Blue',
     'coal.red':                    'Red',
     'coal.neutrals':               'Neutrals',
-    'filter.coal.blue':            '🔵 Blue',
-    'filter.coal.red':             '🔴 Red',
-    'filter.coal.neutrals':        '⚪ Neutrals',
+    'filter.coal.blue':            'Blue',
+    'filter.coal.red':             'Red',
+    'filter.coal.neutrals':        'Neutrals',
     'filter.group':                'Group',
     'filter.group.all':            'All groups',
     'filter.unit':                 'Unit',
@@ -1270,29 +1271,29 @@ const I18N = {
     'table.undo':                  'Undo',
     'table.typeCell.title':        'Change the type',
     'spinner.loading':             'Loading\u2026',
-    'footer.loadNew':              '📂 Load another .miz',
+    'footer.loadNew':              'Load another .miz',
     'footer.loadNew.title':        'Load another .miz',
     'footer.revertAll':            '↺ Undo all',
     'footer.revertAll.title':      'Undo all unsaved changes',
     'footer.jsonMenu':             'Changes',
-    'footer.exportJson':           '📤 Export changes',
+    'footer.exportJson':           'Export changes',
     'footer.exportJson.title':     'Export the changes as JSON',
-    'footer.importJson':           '📥 Import changes',
+    'footer.importJson':           'Import changes',
     'footer.importJson.title':     'Import a JSON file of changes',
-    'footer.save':                 '💾 Save',
+    'footer.save':                 'Save',
     'footer.more':                 'More actions',
     'footer.save.titleDisabled':   'No changes to save',
     'footer.save.titleEnabled.one':   'Save {n} change',
     'footer.save.titleEnabled.other': 'Save {n} changes',
-    'family.armor':   '\uD83D\uDEE1\uFE0F Armor',
-    'family.arti':    '\uD83C\uDFAF Artillery',
-    'family.sam':     '\uD83D\uDE80 SAM',
-    'family.radar':   '\uD83D\uDCE1 Radar/EWR',
-    'family.aaa':     '\uD83D\uDCA5 AAA',
-    'family.logi':    '\uD83D\uDE9B Logistics',
-    'family.inf':     '\uD83E\uDEA6 Infantry',
-    'family.infra':   '\uD83C\uDFD7\uFE0F Infra/C2',
-    'family.unknown': '\u2753 Unknown',
+    'family.armor':   'Armor',
+    'family.arti':    'Artillery',
+    'family.sam':     'SAM',
+    'family.radar':   'Radar/EWR',
+    'family.aaa':     'AAA',
+    'family.logi':    'Logistics',
+    'family.inf':     'Infantry',
+    'family.infra':   'Infra/C2',
+    'family.unknown': 'Unknown',
     // Dynamic
     'toast.unitsLoaded.one':   '{n} unit loaded from {file}',
     'toast.unitsLoaded.other': '{n} units loaded from {file}',
@@ -3412,13 +3413,13 @@ function getFamily(type) {
 }
 
 const FAMILY_META = {
-  armor:   { label: '🛡️ Blindé',      css: 'armor'   },
-  arti:    { label: '🎯 Artillerie',   css: 'arti'    },
-  airdef:  { label: '🚀 AirDef',       css: 'airdef'  },
-  radar:   { label: '📡 Radar/EWR',    css: 'radar'   },
-  unarmed: { label: '📦 Unarmed',      css: 'unarmed' },
-  inf:     { label: '🪖 Infanterie',   css: 'inf'     },
-  unknown: { label: '❓ Inconnu',       css: 'unknown' },
+  armor:   { label: 'Blindé',      css: 'armor'   },
+  arti:    { label: 'Artillerie',   css: 'arti'    },
+  airdef:  { label: 'AirDef',       css: 'airdef'  },
+  radar:   { label: 'Radar/EWR',    css: 'radar'   },
+  unarmed: { label: 'Unarmed',      css: 'unarmed' },
+  inf:     { label: 'Infanterie',   css: 'inf'     },
+  unknown: { label: 'Inconnu',       css: 'unknown' },
 };
 
 // ═══════════════════════════════════════════════════════════════
@@ -4595,7 +4596,8 @@ function buildChips() {
     const chip = document.createElement('span');
     chip.className = `chip chip-${meta.css} ${UI_STATE.famFilter.has(key) ? 'active' : 'inactive'}`;
     chip.dataset.fam = key;
-    chip.textContent = `${t('family.' + key)} (${cnt})`;
+    chip.innerHTML = '<span class="mti-slot">' + mtbIcon('fam-' + key) + '</span>';
+    chip.appendChild(document.createTextNode(`${t('family.' + key)} (${cnt})`));
     chip.addEventListener('click', () => {
       if (UI_STATE.famFilter.has(key)) UI_STATE.famFilter.delete(key);
       else UI_STATE.famFilter.add(key);
@@ -4739,7 +4741,7 @@ function renderTable(rows) {
           <button class="btn-undo-cell btn-undo-country${countryChanged ? ' visible' : ''}" data-unit-id="${unit.unitId}" title="${t('table.undo')}">↺</button>
         </div>
       </td>
-      <td><span class="fam-badge fam-${famMeta.css}">${t('family.' + unit.family)}</span></td>
+      <td><span class="fam-badge fam-${famMeta.css}"><span class="mti-slot">${mtbIcon('fam-' + (FAMILY_META[unit.family] ? unit.family : 'unknown'))}</span>${t('family.' + unit.family)}</span></td>
       <td class="readonly" title="${t('table.readonly.title')}">${escHtml(unit.groupName)}</td>
       <td class="readonly td-unit" title="${t('table.readonly.title')}">${escHtml(unit.name)}<span class="u-grp"> ${escHtml(unit.groupName)}</span><span class="u-sum">${unitSummary(unit, edit)}</span></td>
       <td class="td-type">${escHtml(unit.type)} <small style="color:var(--text-dim);font-size:10px">${escHtml(getDisplayName(unit.type))}</small></td>
@@ -5587,8 +5589,16 @@ window.addEventListener('resize', () => {
 #mtb-toast.success { --mtb-c: var(--success); }
 #mtb-toast.warn    { --mtb-c: var(--warn); }
 #mtb-toast.error   { --mtb-c: var(--error); }
-#mtb-toast .mtb-ico { flex-shrink: 0; }
+#mtb-toast .mtb-ico { flex-shrink: 0; display: flex; color: var(--mtb-c, var(--accent)); }
+#mtb-toast.show.warn, #mtb-toast.show.error { pointer-events: auto; cursor: pointer; }
 @media (max-width: 560px) { #mtb-toast { left: 12px; right: 12px; max-width: none; } }
+/* ── erreur au champ ── */
+.mtb-field-err { border-color: var(--error) !important; }
+.mtb-field-msg { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--error);
+  font-size: 12px; line-height: 1.35; }
+.mtb-field-msg .mtb-ico { display: flex; flex: 0 0 auto; padding-top: 1px; }
+/* ── focus au clavier : une règle pour toute la suite ── */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ── fenêtre de confirmation ── */
 #mtb-modal { position: fixed; inset: 0; z-index: 2500; background: rgba(0,0,0,.6);
   display: none; align-items: center; justify-content: center; padding: 16px; }
@@ -5640,8 +5650,7 @@ html, body { overscroll-behavior-y: contain; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { min-height: 44px !important; min-width: 44px !important; }
 }
 `;
-  const MTB_ICON = { success: '✅', warn: '⚠️', error: '❌', info: '' };
-  const MTB_MS = { success: 3000, info: 3000, warn: 4500, error: 6000 };
+  const MTB_MS = { success: 2000, info: 3000, warn: 5000, error: 6000 };
   let mtbTimer = null;
   let mtbClose = null;   /* ferme la fenêtre ouverte et rend son choix ; null si aucune n'est ouverte */
   let mtbToastEl = null, mtbModalEl = null, mtbSpinEl = null;
@@ -5653,6 +5662,8 @@ html, body { overscroll-behavior-y: contain; }
     document.head.insertBefore(st, document.head.firstChild);
     const mk = html => { const d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; };
     mtbToastEl = document.body.appendChild(mk('<div id="mtb-toast" role="status" aria-live="polite"><span class="mtb-ico"></span><span class="mtb-txt"></span></div>'));
+    /* Une erreur ou un avertissement se ferme d'un toucher ; success et info ont pointer-events: none (jamais touchés). */
+    mtbToastEl.addEventListener('pointerdown', () => { clearTimeout(mtbTimer); mtbToastEl.className = ''; });
     mtbModalEl = document.body.appendChild(mk('<div id="mtb-modal" role="dialog" aria-modal="true" aria-labelledby="mtb-modal-title"><div class="mtb-box"><h2 id="mtb-modal-title"></h2><p></p><div class="mtb-actions"><button type="button" class="mtb-cancel"></button><button type="button" class="mtb-ok"></button></div></div></div>'));
     mtbSpinEl = document.body.appendChild(mk('<div id="mtb-spinner"><div class="mtb-sbox"><div class="mtb-anim"></div><div class="mtb-smsg"></div></div></div>'));
   }
@@ -5668,7 +5679,7 @@ html, body { overscroll-behavior-y: contain; }
     if (mod && !mod.classList.contains('hidden') && mod.offsetHeight > 0) bar = mod;
     else if (wf && !wf.classList.contains('in-module') && wf.offsetHeight > 0) bar = wf;
     mtbToastEl.style.setProperty('--mtb-bottom', (bar ? bar.offsetHeight + 12 : 24) + 'px');
-    mtbToastEl.querySelector('.mtb-ico').textContent = MTB_ICON[type];
+    mtbToastEl.querySelector('.mtb-ico').innerHTML = typeof window.mtbIcon === 'function' ? window.mtbIcon(type) : '';
     const txt = mtbToastEl.querySelector('.mtb-txt');
     txt.textContent = '';
     String(msg == null ? '' : msg).split('\n').forEach((line, i) => {
@@ -5781,6 +5792,66 @@ html, body { overscroll-behavior-y: contain; }
     b.focus();
   });
 
+  /* Erreur au champ (I8). Le message s'écrit après l'enveloppe du champ (.input-wrap, .combobox, ou la rangée flex qui le porte
+     avec d'autres éléments, un bouton ↺ par exemple), sinon juste après lui (dans la cellule d'un tableau qui le porte seul). La
+     valeur tapée reste dans le champ. */
+  const mtbDesc = new WeakMap();   /* champ → son aria-describedby d'origine (ou null) */
+  let mtbFieldSeq = 0;
+  function mtbFieldMsgOf(field) {
+    const id = field.getAttribute('data-mtb-msg');
+    return id ? document.getElementById(id) : null;
+  }
+  function mtbFieldClear(field) {
+    try {
+      if (!field) return;
+      const msg = mtbFieldMsgOf(field);
+      if (msg) msg.remove();
+      field.classList.remove('mtb-field-err');
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('data-mtb-msg');
+      const d = mtbDesc.get(field);
+      if (d) field.setAttribute('aria-describedby', d); else field.removeAttribute('aria-describedby');
+      mtbDesc.delete(field);
+    } catch (e) {}
+  }
+  function mtbFieldError(field, text) {
+    try {
+      if (!field) return;
+      const again = field.classList.contains('mtb-field-err');
+      const prev = again ? mtbDesc.get(field) : field.getAttribute('aria-describedby');
+      mtbFieldClear(field);
+      mtbDesc.set(field, prev || null);
+      const msg = document.createElement('div');
+      msg.className = 'mtb-field-msg';
+      msg.setAttribute('role', 'alert');
+      msg.id = 'mtb-fmsg-' + (++mtbFieldSeq);
+      const ico = document.createElement('span');
+      ico.className = 'mtb-ico';
+      ico.innerHTML = typeof window.mtbIcon === 'function' ? window.mtbIcon('error') : '';
+      const txt = document.createElement('span');
+      txt.textContent = String(text == null ? '' : text);
+      msg.appendChild(ico); msg.appendChild(txt);
+      let host = field.closest('.input-wrap, .combobox') || field;
+      const par = host.parentNode;
+      if (host === field && par && par.nodeType === 1 && par.children.length > 1) {
+        const cs = getComputedStyle(par);
+        if (/flex/.test(cs.display) && cs.flexDirection.indexOf('row') === 0) host = par;
+      }
+      host.parentNode.insertBefore(msg, host.nextSibling);
+      field.classList.add('mtb-field-err');
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('data-mtb-msg', msg.id);
+      field.setAttribute('aria-describedby', (prev ? prev + ' ' : '') + msg.id);
+      field.focus();
+      if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
+    } catch (e) {}
+  }
+  /* Toucher le champ marqué retire la marque : une frappe (input) ou un toucher (pointerdown). */
+  ['input', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => {
+    const f = e.target && e.target.closest ? e.target.closest('.mtb-field-err') : null;
+    if (f) mtbFieldClear(f);
+  }, true));
+
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
      forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
      déjà sauvegardé par un outil ne voit pas son nom grandir d'un outil à l'autre. Un nom sans suffixe ne change pas. */
@@ -5801,6 +5872,8 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbSpinner = mtbShowSpinner;
   window.mtbSpinnerHide = mtbHideSpinner;
   window.mtbOutName = mtbOutName;
+  window.mtbFieldError = mtbFieldError;
+  window.mtbFieldClear = mtbFieldClear;
 })();
 /* ===== FIN DES MESSAGES ===== */
 
@@ -5814,7 +5887,7 @@ const TBM_CSS = `
 select[data-tbm-src] { display: none !important; }
 .tbm-trigger { display: inline-block; position: relative; box-sizing: border-box; min-width: 120px; min-height: 26px; margin: 0; padding: 3px 24px 3px 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font: inherit; font-size: 11px; text-align: left; white-space: nowrap; cursor: pointer; }
 .tbm-trigger::after { content: '▾'; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 10px; line-height: 1; }
-.tbm-trigger:hover, .tbm-trigger:focus-visible { border-color: var(--tbm-accent); outline: none; }
+.tbm-trigger:hover, .tbm-trigger:focus-visible { border-color: var(--tbm-accent); }
 .tbm-trigger-open { border-color: var(--tbm-accent) !important; }
 .tbm-trigger:disabled { opacity: .5; cursor: not-allowed; }
 .tbm-lbl { display: block; min-width: 0; margin-right: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; pointer-events: none; }
@@ -5829,6 +5902,7 @@ select[data-tbm-src] { display: none !important; }
   transform-origin: top left; animation: tbm-in .12s ease-out;
 }
 .tbm-panel, .tbm-panel:focus, .tbm-panel:focus-visible { outline: none; }
+.tbm-panel:focus-visible .tbm-opt.active { outline: 2px solid var(--tbm-accent); outline-offset: -2px; }
 .tbm-panel.tbm-up { border-top: 1px solid var(--tbm-accent); border-bottom: 3px solid var(--tbm-accent); transform-origin: bottom left; }
 @keyframes tbm-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .tbm-head {
@@ -5837,7 +5911,8 @@ select[data-tbm-src] { display: none !important; }
 }
 .tbm-search { position: sticky; top: 0; z-index: 2; background: var(--surface); padding: 6px 10px 8px; border-bottom: 1px solid var(--border); list-style: none; }
 .tbm-search input { display: block; box-sizing: border-box; width: 100%; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font: 13px var(--font-ui); padding: 6px 8px; border-radius: 4px; margin: 0; }
-.tbm-search input:focus { outline: none; border-color: var(--tbm-accent); }
+.tbm-search input:focus { border-color: var(--tbm-accent); }
+.tbm-search input:focus-visible { outline-offset: -2px; }
 .tbm-cats { position: sticky; top: 0; z-index: 2; background: var(--surface); display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-bottom: 1px solid var(--border); list-style: none; }
 .tbm-cat { box-sizing: border-box; min-height: 26px; margin: 0; padding: 3px 8px; font-family: var(--font-ui); font-weight: 500; font-size: 11px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; color: var(--text-2); white-space: nowrap; cursor: pointer; }
 .tbm-cat .c { margin-left: 4px; color: var(--text-dim); }
@@ -6454,7 +6529,10 @@ function tbmScrolled(e) {
   #app-header .mt-back-injected { order: 0; flex: 0 0 44px; box-sizing: border-box; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
     margin: 0 !important; padding: 0 !important; font-size: 0 !important; letter-spacing: 0 !important; line-height: 1;
     display: inline-flex; align-items: center; justify-content: center; }
-  #app-header .mt-back-injected::before { content: '◄'; content: '◄' / ''; font-size: 16px; line-height: 1; }
+  #app-header .mt-back-injected::before { content: ''; display: block; flex: 0 0 auto; width: 16px; height: 16px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m15 18-6-6 6-6'/%3E%3C/svg%3E") center / 16px 16px no-repeat; }
+  #app-header .mt-back-injected .mti-slot { margin: 0 !important; }
   #app-header .header-logo { order: 1; flex: 0 0 auto; }
   #app-header .header-miz { order: 2; flex: 1 1 0; min-width: 0; max-width: none; margin: 0; text-align: left;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -6467,7 +6545,7 @@ function tbmScrolled(e) {
   #mph-chips > button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; box-sizing: border-box; width: auto; min-width: 0;
     min-height: 44px; margin: 0; padding: 0 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px;
     color: var(--text); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; white-space: nowrap; cursor: pointer; }
-  #mph-chips > button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+  #mph-chips > button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
   #mph-chips .mph-n { display: inline; color: var(--text-dim); }
   #mph-chips .mph-n.on { color: var(--accent); }
   #mph-chips > .display-count, #mph-chips > #filter-count { margin: 0 0 0 auto; padding: 0; border: 0; font-size: 12px; white-space: nowrap; }
