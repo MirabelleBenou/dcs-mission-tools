@@ -17210,7 +17210,7 @@ select[data-tbm-src] { display: none !important; }
   padding: 4px 0; margin: 0; list-style: none; scrollbar-width: thin; scrollbar-color: var(--tbm-accent) transparent;
   transform-origin: top left; animation: tbm-in .12s ease-out;
 }
-.tbm-panel, .tbm-panel:focus, .tbm-panel:focus-visible { outline: none; }
+.tbm-panel, .tbm-panel:focus { outline: none; }   /* le contour du focus clavier est sur l'option active (ci-dessous) */
 .tbm-panel:focus-visible .tbm-opt.active { outline: 2px solid var(--tbm-accent); outline-offset: -2px; }
 .tbm-panel.tbm-up { border-top: 1px solid var(--tbm-accent); border-bottom: 3px solid var(--tbm-accent); transform-origin: bottom left; }
 @keyframes tbm-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

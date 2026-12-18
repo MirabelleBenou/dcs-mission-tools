@@ -130,6 +130,7 @@
     .mti-slot { margin-right: 6px; }
     #preset-absent-banner { gap: 6px; }
     #preset-absent-banner .mti-slot { margin-right: 0; }
+    #info-details summary .mti-slot { margin-right: -2px; }   /* le résumé est en flex avec un gap de 8 px : 6 px entre l'icône et le texte */
     .drop-title { font-size: 18px; font-weight: 600; color: var(--cyan); margin-bottom: 8px; }
     .drop-sub   { font-size: 13px; color: var(--text-dim); margin-bottom: 20px; }
     @media (max-height: 480px) {
@@ -237,7 +238,6 @@
     .wx-value.dim { color: var(--text-dim); font-size: 12px; }
     input.wx-value, select.wx-value {
       width: 100%;
-      outline: none;
       cursor: default;
     }
     input.wx-value:disabled, select.wx-value:disabled {
@@ -246,7 +246,6 @@
     }
     input.wx-value:focus, select.wx-value:focus {
       border-color: var(--border-focus);
-      outline: none;
     }
 
     /* ── Header de grille vent ───────────────────────────────────────────── */
@@ -405,9 +404,9 @@
       font-family: var(--font-ui);
       font-size: 12px;
       padding: 7px 10px;
-      outline: none;
       box-sizing: border-box;
     }
+    #preset-search:focus-visible { outline-offset: -2px; }
     #preset-search::placeholder { color: var(--text-dim); }
     .preset-family-sep {
       padding: 4px 10px;
@@ -431,6 +430,7 @@
     .preset-option:hover, .preset-option.focused {
       background: var(--cyan-dim);
     }
+    .preset-option.focused { outline: 2px solid var(--accent); outline-offset: -2px; }
     .preset-option.selected {
       background: rgba(90,184,201,0.1);
     }
@@ -2936,7 +2936,7 @@ select[data-tbm-src] { display: none !important; }
   padding: 4px 0; margin: 0; list-style: none; scrollbar-width: thin; scrollbar-color: var(--tbm-accent) transparent;
   transform-origin: top left; animation: tbm-in .12s ease-out;
 }
-.tbm-panel, .tbm-panel:focus, .tbm-panel:focus-visible { outline: none; }
+.tbm-panel, .tbm-panel:focus { outline: none; }   /* le contour du focus clavier est sur l'option active (ci-dessous) */
 .tbm-panel:focus-visible .tbm-opt.active { outline: 2px solid var(--tbm-accent); outline-offset: -2px; }
 .tbm-panel.tbm-up { border-top: 1px solid var(--tbm-accent); border-bottom: 3px solid var(--tbm-accent); transform-origin: bottom left; }
 @keyframes tbm-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
