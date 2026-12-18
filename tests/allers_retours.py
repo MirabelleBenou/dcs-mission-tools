@@ -34,8 +34,8 @@ SHELL_ONLY_TEXTS = ['Cet outil fait partie de Mission Tools : ouvrez dcs_mission
                     'This tool is part of Mission Tools: open dcs_mission_tools.html, or the online version.']
 MODS = ('cp', 'gu', 'wx', 'le')
 NAMES = {'cp': 'Comm Plan Editor', 'gu': 'Ground Unit Swapper', 'wx': 'Weather Editor', 'le': 'Loadout Editor'}
-TOKENS = {'cp': 'radios', 'gu': 'swapped', 'wx': 'weather', 'le': 'loadout'}
-STAMPED = re.compile(r'_(?:radios|swapped|weather|loadout)_\d{8}-\d{6}')
+TOKENS = {'cp': 'MT', 'gu': 'MT', 'wx': 'MT', 'le': 'MT'}
+STAMPED = re.compile(r'_(?:MT|radios|swapped|weather|loadout)_\d{8}-\d{6}')
 
 # (a) the zip as the tool rebuilds it, with no patch at all
 JS_A = {

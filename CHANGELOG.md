@@ -22,6 +22,15 @@ The version shows once, at the bottom of the home screen: a released file shows 
 - The Weather Editor says why a value is read-only or greyed out, writes knots with a decimal comma in French, and names its read-only fields in both languages.
 - The Ground Unit Swapper shows its read-only group and unit names in the suite's read-only style.
 
+**Design review, part 2: colours and states**
+- The four tools name a saved mission the same way, *<mission>_MT_<date>-<time>.miz*; a file saved by an earlier version does not pile up suffixes.
+- *Save* is the only filled button of each tool.
+- The Comm Plan Editor, the Ground Unit Swapper and the Loadout Editor show a side the same way: its name, with a square for blue, a diamond for red and a circle for neutrals.
+- The Ground Unit Swapper and the Weather Editor gain *Undo all*, and the bottom bar reads in the same order in the four tools.
+- The Comm Plan Editor counts a change made once for several slots as one change (*1 change · 2 slots*), and its type cards keep the aircraft name on one line, with side, category and number of slots below it.
+- The Loadout Editor writes *▲ MAX* before a mass above the maximum.
+- Softer text and error colours on the dark theme; the home screen takes the gold of the wing's badge.
+
 ## MT-V2.4.0 — 2026-12-09
 
 **Loadout Editor: stores by category**

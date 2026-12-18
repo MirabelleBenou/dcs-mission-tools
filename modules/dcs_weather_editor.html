@@ -14,7 +14,7 @@
       --surface-3:    #303030;
       --border:       #3C3C3C;
       --border-focus: #5AB8C9;
-      --text:         #ECECEC;
+      --text:         #E6E3DA;
       --text-2:       #CACACA;
       --text-dim:     #9E9E9E;
 
@@ -37,7 +37,7 @@
 
       /* ── Statuts ─────────────────────────────────────────────────────────── */
       --warn:         #FF8C00;
-      --error:        #E53935;
+      --error:        #FF8A7A;
       --success:      #4CAF50;
 
       /* ── Coalitions ──────────────────────────────────────────────────────── */
@@ -192,8 +192,9 @@
     }
     .btn-footer:hover:not(:disabled) { border-color: var(--cyan); color: var(--text); }
     .btn-footer:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-footer.primary { border-color: var(--cyan); color: var(--cyan); }
-    .btn-footer.primary:disabled { border-color: var(--border); color: var(--text-dim); opacity: 0.4; }
+    .btn-footer.primary { background: var(--accent); border-color: var(--accent); color: #1A1A1A; }
+    .btn-footer.primary:hover:not(:disabled) { color: #1A1A1A; }
+    .btn-footer.primary:disabled { background: transparent; border-color: var(--border); color: var(--text-dim); opacity: 0.4; }
     #btn-save { margin-left: auto; }
 
     /* ── Sections UI ────────────────────────────────────────────────────── */
@@ -720,6 +721,7 @@
 
 <footer id="modifications-bar" class="hidden">
   <div id="mod-count"><strong>0</strong> modification</div>
+  <button class="btn-footer" id="btn-revert-all" disabled data-i18n="footer.revertAll" data-i18n-title="footer.revertAll.title">↺ Tout annuler</button>
   <button class="btn-footer" id="btn-load-new" data-i18n="btn.loadNew">📂 Charger un autre .miz</button>
   <button class="btn-footer primary" id="btn-save" disabled data-i18n="btn.save">💾 Sauvegarder</button>
 </footer>
@@ -830,6 +832,8 @@ const I18N = {
     'precip.lockedTitle':      'Seulement avec un préréglage de nuages pluvieux',
     'title.outOfRange':        'Hors plage pour ce préréglage ({min}–{max} m)',
     'btn.loadNew':             '📂 Charger un autre .miz',
+    'footer.revertAll':        '↺ Tout annuler',
+    'footer.revertAll.title':  'Annuler toutes les modifications non sauvegardées',
     'btn.save':                '💾 Sauvegarder',
     'footer.more':             'Plus d’actions',
     'count.modification':      'modification',
@@ -854,6 +858,10 @@ const I18N = {
     'confirm.pendingLost.title':  'Charger un autre .miz ?',
     'confirm.pendingLost.ok':     'Charger',
     'confirm.pendingLost.cancel': 'Garder',
+    'confirm.revertAll':       'Les modifications non sauvegardées seront perdues.',
+    'confirm.revertAll.title': 'Tout annuler ?',
+    'confirm.revertAll.ok':    'Tout annuler',
+    'confirm.revertAll.cancel':'Garder',
     'confirm.removePreset':    'Les nuages reprendront les réglages manuels de la mission (densité, épaisseur, base).',
     'confirm.removePreset.title':  'Retirer le préréglage de nuages ?',
     'confirm.removePreset.ok':     'Retirer',
@@ -912,6 +920,8 @@ const I18N = {
     'precip.lockedTitle':      'Only with a rainy cloud preset',
     'title.outOfRange':        'Out of range for this preset ({min}–{max} m)',
     'btn.loadNew':             '📂 Load another .miz',
+    'footer.revertAll':        '↺ Undo all',
+    'footer.revertAll.title':  'Undo all unsaved changes',
     'btn.save':                '💾 Save',
     'footer.more':             'More actions',
     'count.modification':      'change',
@@ -936,6 +946,10 @@ const I18N = {
     'confirm.pendingLost.title':  'Load another .miz?',
     'confirm.pendingLost.ok':     'Load',
     'confirm.pendingLost.cancel': 'Keep',
+    'confirm.revertAll':       'Unsaved changes will be lost.',
+    'confirm.revertAll.title': 'Undo all changes?',
+    'confirm.revertAll.ok':    'Undo all',
+    'confirm.revertAll.cancel':'Keep',
     'confirm.removePreset':    'The clouds will go back to the mission\'s manual settings (density, thickness, base).',
     'confirm.removePreset.title':  'Remove the cloud preset?',
     'confirm.removePreset.ok':     'Remove',
@@ -1785,6 +1799,7 @@ function updateModCount() {
   const word = n > 1 ? t('count.modifications') : t('count.modification');
   countEl.innerHTML = `<strong>${n}</strong> ${word}`;
   document.getElementById('btn-save').disabled = (n === 0);
+  document.getElementById('btn-revert-all').disabled = (n === 0);
 }
 
 // Marque un input comme modifié ou non
@@ -2184,6 +2199,37 @@ const fileInput = document.getElementById('file-input');
 const dropBox   = document.getElementById('drop-box');
 
 document.getElementById('btn-browse').addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
+document.getElementById('btn-revert-all').addEventListener('click', async function() {
+  if (Object.keys(UI_STATE.edits).length === 0) return;
+  const revert = await mtbConfirm({
+    title:  t('confirm.revertAll.title'),
+    text:   t('confirm.revertAll'),
+    ok:     t('confirm.revertAll.ok'),
+    cancel: t('confirm.revertAll.cancel')
+  });
+  if (!revert) return;
+  UI_STATE.edits = {};
+  renderUI();
+  enableEdits();
+  bindEdits();
+  // renderUI() ne retire ni la teinte « modifié » ni les ↺ : plus aucune marque de modification à l'écran (le préréglage compris).
+  if (Object.keys(UI_STATE.edits).length === 0) {
+    WX_FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('modified');
+    });
+    WX_ROLLBACK_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('visible');
+    });
+    const trig = document.getElementById('preset-trigger');
+    if (trig) trig.classList.remove('modified');
+  }
+  const baseEl = document.getElementById('f-base');
+  baseEl.classList.remove('out-of-range');
+  baseEl.title = '';
+  updateModCount();
+});
 document.getElementById('btn-load-new').addEventListener('click', async function() {
   if (Object.keys(UI_STATE.edits).length > 0) {
     const proceed = await mtbConfirm({
@@ -2348,7 +2394,7 @@ function collectWeatherPatches(srcText, weather, edits) {
 // SAUVEGARDE
 // ═══════════════════════════════════════════════════════════════
 function generateSaveFilename(original) {
-  return mtbOutName(original, 'weather', '.miz');
+  return mtbOutName(original, 'MT', '.miz');
 }
 
 function triggerDownload(blob, filename) {
@@ -2661,9 +2707,9 @@ html, body { overscroll-behavior-y: contain; }
   });
 
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
-     forme qui finissent le nom d'origine (jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
+     forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
      déjà sauvegardé par un outil ne voit pas son nom grandir d'un outil à l'autre. Un nom sans suffixe ne change pas. */
-  const MTB_STAMPED = /(?:_(?:radios|swapped|weather|loadout)_\d{8}-\d{6})+$/;
+  const MTB_STAMPED = /(?:_(?:MT|radios|swapped|weather|loadout)_\d{8}-\d{6})+$/;
   function mtbOutName(original, token, ext, when) {
     const stem = String(original == null ? '' : original).replace(/\.miz$/i, '');
     const base = stem.replace(MTB_STAMPED, '') || stem;

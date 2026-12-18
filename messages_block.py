@@ -9,7 +9,7 @@ Quatre points d'entrée, et rien d'autre de public :
   - mtbConfirm({ title, text, ok, cancel })   rend une Promise<boolean> ;
   - mtbSpinner(msg) / mtbSpinnerHide() ;
   - mtbOutName(original, token, ext)          le nom d'un fichier écrit, <nom>_<jeton>_AAAAMMJJ-HHMMSS<ext>, sans empiler les
-                                              suffixes d'un outil à l'autre.
+                                              suffixes d'un outil à l'autre ; le jeton des .miz est MT, le même pour les quatre outils.
 Le bloc ne dépend d'aucune fonction de la page : les textes lui sont passés déjà traduits. Le CSS est dans le bloc
 (chaîne injectée en tête du <head>) ; les éléments #mtb-toast, #mtb-modal et #mtb-spinner sont créés par le bloc en fin de
 <body>. L'accent est la variable --accent, que chaque page pose dans son :root. Le bandeau (.mtb-banner.warn / .info) n'est
@@ -239,9 +239,9 @@ html, body { overscroll-behavior-y: contain; }
   });
 
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
-     forme qui finissent le nom d'origine (jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
+     forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
      déjà sauvegardé par un outil ne voit pas son nom grandir d'un outil à l'autre. Un nom sans suffixe ne change pas. */
-  const MTB_STAMPED = /(?:_(?:radios|swapped|weather|loadout)_\d{8}-\d{6})+$/;
+  const MTB_STAMPED = /(?:_(?:MT|radios|swapped|weather|loadout)_\d{8}-\d{6})+$/;
   function mtbOutName(original, token, ext, when) {
     const stem = String(original == null ? '' : original).replace(/\.miz$/i, '');
     const base = stem.replace(MTB_STAMPED, '') || stem;

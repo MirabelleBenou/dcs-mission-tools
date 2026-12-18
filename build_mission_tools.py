@@ -29,13 +29,14 @@ from listes_block import build_block as build_listes_block, BLOCK_BEGIN as LISTE
 from messages_block import build_block as build_messages_block, BLOCK_BEGIN as MESSAGES_BEGIN, BLOCK_END as MESSAGES_END
 from mobile_block import build_block as build_mobile_block, BLOCK_BEGIN as MOBILE_BEGIN, BLOCK_END as MOBILE_END
 from brand_block import build_block as build_brand_block, BLOCK_BEGIN as BRAND_BEGIN, BLOCK_END as BRAND_END
+from camp_block import build_block as build_camp_block, BLOCK_BEGIN as CAMP_BEGIN, BLOCK_END as CAMP_END
 from parser_block import build_block as build_parser_block, BLOCK_BEGIN as PARSER_BEGIN, BLOCK_END as PARSER_END
 from pays_block import build_block as build_pays_block, BLOCK_BEGIN as PAYS_BEGIN, BLOCK_END as PAYS_END
 from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN as SHELL_ONLY_BEGIN, BLOCK_END as SHELL_ONLY_END
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.4.0'
-DEV_BUILD   = 1   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 2   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -303,7 +304,8 @@ def check_messages_text(text, label):
                 f'(attendu : une fois, à l\'identique)')
     if text.count(MESSAGES_BEGIN) != 1 or text.count(MESSAGES_END) != 1:
         return f'Un marqueur du bloc des messages figure plusieurs fois dans {label}'
-    redef = MESSAGES_DEF_RE.search(text.replace(block, '', 1))
+    # Le bloc de la pastille de camp (camp_block.py) définit window.mtbCampBadge : il a sa propre garde (check_camp_block).
+    redef = MESSAGES_DEF_RE.search(text.replace(block, '', 1).replace(build_camp_block(), '', 1))
     if redef:
         return f'{label} définit « {redef.group(0).strip()} » hors des marqueurs du bloc des messages'
     return None
@@ -393,6 +395,41 @@ def check_brand_block():
             print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
             sys.exit(1)
         print(f'  [OK] Bloc de la marque identique à brand_block.py ({mod["src"]})')
+
+
+# Les modules qui portent le bloc de la pastille de camp (camp_block.py).
+CAMP_BLOCK_MODULES = ('modules/dcs_comm_plan_editor.html', 'modules/dcs_ground_unit_swapper.html',
+                      'modules/dcs_loadout_editor.html')
+
+
+def check_camp_text(text, label):
+    """Le bloc de la pastille de camp (camp_block.build_block()) doit figurer exactement une fois, tel quel, dans `text`.
+    Rend le message d'erreur, ou None."""
+    try:
+        block = build_camp_block()
+    except Exception as exc:
+        return f'Le bloc de la pastille de camp ne se construit pas ({exc})'
+    if text.count(block) != 1 or text.count(CAMP_BEGIN) != 1 or text.count(CAMP_END) != 1:
+        return (f'Le bloc de la pastille de camp de {label} diffère de camp_block.py '
+                f'(attendu : une fois, à l\'identique)')
+    return None
+
+
+def check_camp_block():
+    """Garde d'identité : le bloc de la pastille de camp doit figurer exactement une fois, tel quel, dans chacun des trois modules
+    qui montrent un camp. Sinon le build s'arrête avant toute écriture."""
+    for src in CAMP_BLOCK_MODULES:
+        try:
+            with open(os.path.join(SCRIPT_DIR, src), 'r', encoding='utf-8') as fh:
+                html = fh.read()
+        except OSError as exc:
+            print(f'  [ERREUR] Module illisible ({exc}) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        err = check_camp_text(html, src)
+        if err:
+            print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        print(f'  [OK] Bloc de la pastille de camp identique à camp_block.py ({src})')
 
 
 # Définitions interdites hors du bloc : function retokenizeSafety, const|let|var retokenizeSafety, affectation à retokenizeSafety
@@ -617,7 +654,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       --surface-2:    #2A2A2A;
       --surface-3:    #303030;
       --border:       #3C3C3C;
-      --text:         #ECECEC;
+      --text:         #E6E3DA;
       --text-2:       #CACACA;
       --text-dim:     #9E9E9E;
 
@@ -632,7 +669,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       --cyan-glow:    rgba(90,184,201,0.25);
 
       --warn:         #FF8C00;
-      --error:        #E53935;
+      --error:        #FF8A7A;
       --success:      #4CAF50;
 
       --fam-armor:    #C9A66B;
@@ -649,10 +686,10 @@ def build_html(module_html_js, tile_uris, brand_uris):
       --font-mono: "Roboto Mono", "Courier New", monospace;
 
       /* Accent shell M·T */
-      --accent:        #7A9EBF;
-      --mt-accent:     #7A9EBF;
-      --mt-accent-dim: rgba(122,158,191,0.15);
-      --mt-accent-glow:rgba(122,158,191,0.25);
+      --accent:        #C9A64A;
+      --mt-accent:     #C9A64A;
+      --mt-accent-dim: rgba(201,166,74,0.15);
+      --mt-accent-glow:rgba(201,166,74,0.25);
 
       /* ── Hauteur wf-bar (compense le recouvrement fixed) ── */
       --wf-bar-h: 48px;
@@ -779,7 +816,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       position: fixed;
       inset: 0;
       border: 3px dashed var(--mt-accent);
-      background: rgba(122,158,191,0.07);
+      background: rgba(201,166,74,0.07);
       z-index: 200;
       pointer-events: none;
     }}
@@ -1819,8 +1856,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
             var back = doc.createElement('button');
             back.className = 'mt-back-injected';
             back.textContent = '◄ Mission Tools';
-            back.style.cssText = 'font-family:"Roboto Mono",monospace;font-size:12px;cursor:pointer;color:#7A9EBF;'
-              + 'background:transparent;border:1px solid #7A9EBF;border-radius:3px;padding:4px 10px;'
+            back.style.cssText = 'font-family:"Roboto Mono",monospace;font-size:12px;cursor:pointer;color:#C9A64A;'
+              + 'background:transparent;border:1px solid #C9A64A;border-radius:3px;padding:4px 10px;'
               + 'margin-right:12px;letter-spacing:.03em;min-height:44px;flex-shrink:0;';
             back.addEventListener('click', goHub);
             hdr.insertBefore(back, hdr.firstChild);
@@ -1994,6 +2031,7 @@ def main():
     check_messages_block()
     check_mobile_block()
     check_brand_block()
+    check_camp_block()
     check_parser_block()
     check_pays_block()
     check_shell_only_block()
