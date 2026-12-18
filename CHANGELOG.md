@@ -37,6 +37,13 @@ The version shows once, at the bottom of the home screen: a released file shows 
 - A success message goes away after 2 seconds; an error stays at least 5 seconds and closes with a tap.
 - Every control shows a 2 px focus outline when reached with the keyboard.
 
+**Design review, part 4: screen sizes and touch**
+- The layout follows four screen sizes shared by the whole suite (phone, tablet, desktop, wide screen) instead of a single 600 px threshold; on a wide screen, fields and cards keep a sensible width and more cards sit side by side.
+- The home screen shows the tools two by two on a tablet.
+- The coalition of a unit stays visible at every screen size, phone included.
+- On a touch screen, check boxes are drawn larger inside a 44 px touch area; a click or tap anywhere on a unit's row ticks it.
+- Undo all in the Loadout Editor keeps the mark on a refused setting; a field's error message follows a change of language.
+
 ## MT-V2.4.0 — 2026-12-09
 
 **Loadout Editor: stores by category**

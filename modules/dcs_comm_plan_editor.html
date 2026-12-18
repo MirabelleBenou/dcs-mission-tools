@@ -262,6 +262,10 @@
       gap: 14px;
       align-items: start;
     }
+    /* Grand écran : on montre plus de cartes, on ne les étire pas — auto-fill garde les pistes vides, une carte ne dépasse jamais 534 px */
+    @media (min-width: 1600px) {
+      #cards-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+    }
 
     /* ── Footer sticky modifications ─────────────────────────────────────── */
     #modifications-bar {
@@ -1212,6 +1216,7 @@ function setLang(lang, fromStorage) {
   try { refreshTypeMeta(); } catch(e) { console.warn('[i18n] refreshTypeMeta:', e); }
   try { updateModCount(); } catch(e) { console.warn('[i18n] updateModCount:', e); }
   try { updateVisibleCount(); } catch(e) { console.warn('[i18n] updateVisibleCount:', e); }
+  try { if (window.mtbFieldRelabel) mtbFieldRelabel(); } catch(e) { console.warn('[i18n] mtbFieldRelabel:', e); }
 }
 
 window.addEventListener('storage', function(e) {
@@ -2927,7 +2932,7 @@ function attachCardListeners(body, targetSlots, view) {
     const rawVal = parseFloat(input.value);
     if (isNaN(rawVal) || rawVal < 0) {
       // Valeur invalide (vide, NaN, négative) → refusée : la saisie reste dans le champ, marquée, la raison dessous (I8)
-      mtbFieldError(input, t('field.badNumber'));
+      mtbFieldError(input, () => t('field.badNumber'));
       return;
     }
     const newValue = Math.round(rawVal * 1000) / 1000; // 3 décimales max
@@ -2935,7 +2940,7 @@ function attachCardListeners(body, targetSlots, view) {
     if (field === 'frequency') {
       const band = radioBand(view.type, parseInt(input.dataset.radio));
       if (band && !freqInBand(band, newValue)) {
-        mtbFieldError(input, t('band.refused').replace('{v}', fmtBandNum(newValue, true)).replace('{b}', bandRangesText(band)));
+        mtbFieldError(input, () => t('band.refused').replace('{v}', fmtBandNum(newValue, true)).replace('{b}', bandRangesText(band)));
         return;
       }
       mtbFieldClear(input);
@@ -3536,6 +3541,9 @@ details[open] > summary > .mtb-chev { transform: rotate(90deg); }
 .mtb-menu > button + button { border-top: 1px solid var(--border); }
 .mtb-menu > button:hover, .mtb-menu > button:focus-visible { background: var(--surface-2, rgba(255,255,255,.04)); }
 .mtb-menu > button:disabled { opacity: .4; cursor: default; }
+/* ── largeur maximale d'un champ (I1) : aucun champ de saisie (hors cases, curseurs, fichiers), liste ou sélecteur ne dépasse 480 px,
+   à aucun palier ; on montre plus de colonnes, on n'étire pas les champs. :where() : aucune force, une règle d'un outil l'emporte ── */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="file"]), select, .tbm-trigger, .combobox-display) { max-width: 480px; }
 /* ── page retenue : pas de « tirer pour actualiser » ── */
 html, body { overscroll-behavior-y: contain; }
 /* ── au doigt : tout ce qui se touche fait au moins 44 px de haut et de large (cases à cocher, boutons radio et champs
@@ -3693,6 +3701,7 @@ html, body { overscroll-behavior-y: contain; }
      avec d'autres éléments, un bouton ↺ par exemple), sinon juste après lui (dans la cellule d'un tableau qui le porte seul). La
      valeur tapée reste dans le champ. */
   const mtbDesc = new WeakMap();   /* champ → son aria-describedby d'origine (ou null) */
+  const mtbMsgFn = new WeakMap();  /* message → { fn, txt } : la fonction qui rend son texte, et l'élément qui le porte (mtbFieldRelabel) */
   let mtbFieldSeq = 0;
   function mtbFieldMsgOf(field) {
     const id = field.getAttribute('data-mtb-msg');
@@ -3726,7 +3735,11 @@ html, body { overscroll-behavior-y: contain; }
       ico.className = 'mtb-ico';
       ico.innerHTML = typeof window.mtbIcon === 'function' ? window.mtbIcon('error') : '';
       const txt = document.createElement('span');
-      txt.textContent = String(text == null ? '' : text);
+      const fn = typeof text === 'function' ? text : null;
+      let shown = text;
+      if (fn) { try { shown = fn(); } catch (e) { shown = ''; } }
+      txt.textContent = String(shown == null ? '' : shown);
+      if (fn) mtbMsgFn.set(msg, { fn, txt });
       msg.appendChild(ico); msg.appendChild(txt);
       let host = field.closest('.input-wrap, .combobox') || field;
       const par = host.parentNode;
@@ -3741,6 +3754,19 @@ html, body { overscroll-behavior-y: contain; }
       field.setAttribute('aria-describedby', (prev ? prev + ' ' : '') + msg.id);
       field.focus();
       if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
+    } catch (e) {}
+  }
+  /* La langue change : le texte de chaque message de champ encore à l'écran est réécrit par sa fonction ; ni focus ni défilement. */
+  function mtbFieldRelabel() {
+    try {
+      document.querySelectorAll('.mtb-field-msg').forEach(msg => {
+        const o = mtbMsgFn.get(msg);
+        if (!o) return;
+        let v = '';
+        try { v = o.fn(); } catch (e) { return; }
+        const s = String(v == null ? '' : v);
+        if (o.txt.textContent !== s) o.txt.textContent = s;
+      });
     } catch (e) {}
   }
   function mtbFieldClearAll(root) {
@@ -3778,6 +3804,7 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbFieldError = mtbFieldError;
   window.mtbFieldClear = mtbFieldClear;
   window.mtbFieldClearAll = mtbFieldClearAll;
+  window.mtbFieldRelabel = mtbFieldRelabel;
 })();
 /* ===== FIN DES MESSAGES ===== */
 

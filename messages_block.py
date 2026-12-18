@@ -4,7 +4,7 @@
 Rend le texte JavaScript du bloc : le toast, la fenêtre de confirmation et le sablier de la suite, le CSS du bandeau, la
 police Roboto Mono (@font-face en tête de la chaîne CSS, woff2 en base64, les mêmes octets que Mission Plan), et
 deux gestes communs : le signe de repli (.mtb-chev) et le menu des actions rares de la barre du bas (.mtb-menu-wrap).
-Sept points d'entrée, et rien d'autre de public :
+Huit points d'entrée, et rien d'autre de public :
   - mtbToast(msg, type)                       type : success, info (défaut), warn, error ; l'icône vient de window.mtbIcon (bloc des
                                               icônes : success, info, warn, error), au filet de la couleur du type ; durées : success
                                               2 s, info 3 s, warn 5 s, error 6 s ; une erreur ou un avertissement se ferme d'un
@@ -13,7 +13,8 @@ Sept points d'entrée, et rien d'autre de public :
   - mtbSpinner(msg) / mtbSpinnerHide() ;
   - mtbOutName(original, token, ext)          le nom d'un fichier écrit, <nom>_<jeton>_AAAAMMJJ-HHMMSS<ext>, sans empiler les
                                               suffixes d'un outil à l'autre ; le jeton des .miz est MT, le même pour les quatre outils ;
-  - mtbFieldError(champ, texte)               l'erreur d'une saisie, sous son champ (I8) : pose aria-invalid="true" et la classe
+  - mtbFieldError(champ, texte)               l'erreur d'une saisie, sous son champ (I8) ; texte est une chaîne, ou une fonction qui rend le
+                                              texte (le bloc la garde, avec le message, pour mtbFieldRelabel) : pose aria-invalid="true" et la classe
                                               mtb-field-err sur le champ, écrit juste après lui (après son enveloppe .input-wrap ou
                                               .combobox, ou la rangée flex (en ligne) qui le porte avec d'autres éléments ; dans la cellule d'un
                                               tableau qui le porte seul) un <div class="mtb-field-msg"
@@ -25,7 +26,10 @@ Sept points d'entrée, et rien d'autre de public :
                                               quand l'outil réécrit lui-même la valeur du champ (↺) ;
   - mtbFieldClearAll(racine)                  appelle mtbFieldClear sur chaque champ marqué de racine (défaut : document) ; la page
                                               l'appelle quand l'outil remplace le contenu d'un écran (Tout annuler, chargement d'un
-                                              fichier, remise à zéro, nouveau rendu).
+                                              fichier, remise à zéro, nouveau rendu) ;
+  - mtbFieldRelabel()                         réécrit le texte de chaque message de champ (.mtb-field-msg) encore à l'écran dont le texte a
+                                              été passé en fonction, par cette fonction rappelée (la langue courante) ; sans focus ni
+                                              défilement ; un texte passé en chaîne reste tel quel. Chaque setLang de la page l'appelle en dernier.
 Le bloc ne dépend d'aucune fonction de la page : les textes lui sont passés déjà traduits. Il se sert de window.mtbIcon (bloc des
 icônes, placé avant lui). Il pose aussi la règle commune du focus au clavier : :focus-visible, contour de 2 px à l'accent,
 décalé de 2 px (I12). Le CSS est dans le bloc
@@ -114,6 +118,9 @@ details[open] > summary > .mtb-chev { transform: rotate(90deg); }
 .mtb-menu > button + button { border-top: 1px solid var(--border); }
 .mtb-menu > button:hover, .mtb-menu > button:focus-visible { background: var(--surface-2, rgba(255,255,255,.04)); }
 .mtb-menu > button:disabled { opacity: .4; cursor: default; }
+/* ── largeur maximale d'un champ (I1) : aucun champ de saisie (hors cases, curseurs, fichiers), liste ou sélecteur ne dépasse 480 px,
+   à aucun palier ; on montre plus de colonnes, on n'étire pas les champs. :where() : aucune force, une règle d'un outil l'emporte ── */
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="file"]), select, .tbm-trigger, .combobox-display) { max-width: 480px; }
 /* ── page retenue : pas de « tirer pour actualiser » ── */
 html, body { overscroll-behavior-y: contain; }
 /* ── au doigt : tout ce qui se touche fait au moins 44 px de haut et de large (cases à cocher, boutons radio et champs
@@ -271,6 +278,7 @@ html, body { overscroll-behavior-y: contain; }
      avec d'autres éléments, un bouton ↺ par exemple), sinon juste après lui (dans la cellule d'un tableau qui le porte seul). La
      valeur tapée reste dans le champ. */
   const mtbDesc = new WeakMap();   /* champ → son aria-describedby d'origine (ou null) */
+  const mtbMsgFn = new WeakMap();  /* message → { fn, txt } : la fonction qui rend son texte, et l'élément qui le porte (mtbFieldRelabel) */
   let mtbFieldSeq = 0;
   function mtbFieldMsgOf(field) {
     const id = field.getAttribute('data-mtb-msg');
@@ -304,7 +312,11 @@ html, body { overscroll-behavior-y: contain; }
       ico.className = 'mtb-ico';
       ico.innerHTML = typeof window.mtbIcon === 'function' ? window.mtbIcon('error') : '';
       const txt = document.createElement('span');
-      txt.textContent = String(text == null ? '' : text);
+      const fn = typeof text === 'function' ? text : null;
+      let shown = text;
+      if (fn) { try { shown = fn(); } catch (e) { shown = ''; } }
+      txt.textContent = String(shown == null ? '' : shown);
+      if (fn) mtbMsgFn.set(msg, { fn, txt });
       msg.appendChild(ico); msg.appendChild(txt);
       let host = field.closest('.input-wrap, .combobox') || field;
       const par = host.parentNode;
@@ -319,6 +331,19 @@ html, body { overscroll-behavior-y: contain; }
       field.setAttribute('aria-describedby', (prev ? prev + ' ' : '') + msg.id);
       field.focus();
       if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
+    } catch (e) {}
+  }
+  /* La langue change : le texte de chaque message de champ encore à l'écran est réécrit par sa fonction ; ni focus ni défilement. */
+  function mtbFieldRelabel() {
+    try {
+      document.querySelectorAll('.mtb-field-msg').forEach(msg => {
+        const o = mtbMsgFn.get(msg);
+        if (!o) return;
+        let v = '';
+        try { v = o.fn(); } catch (e) { return; }
+        const s = String(v == null ? '' : v);
+        if (o.txt.textContent !== s) o.txt.textContent = s;
+      });
     } catch (e) {}
   }
   function mtbFieldClearAll(root) {
@@ -356,6 +381,7 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbFieldError = mtbFieldError;
   window.mtbFieldClear = mtbFieldClear;
   window.mtbFieldClearAll = mtbFieldClearAll;
+  window.mtbFieldRelabel = mtbFieldRelabel;
 })();
 """
 

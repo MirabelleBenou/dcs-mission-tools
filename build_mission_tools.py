@@ -37,7 +37,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.4.0'
-DEV_BUILD   = 3   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 4   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -626,7 +626,7 @@ def check_pays_block():
 # 1 599 px), grand écran (≥ 1 600 px). Une largeur de requête ne peut donc valoir que 719, 720, 1023, 1079 ou 1600 px.
 PALIERS_PX = (719, 720, 1023, 1079, 1600)
 PALIERS_WIDTH_RE = re.compile(r'\(\s*(?:max|min)-width\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*px\s*\)')
-PALIERS_INNERWIDTH_RE = re.compile(r'(?:\binnerWidth\s*[<>]=?\s*-?[0-9])|(?:[0-9]\s*[<>]=?\s*(?:window\.)?\binnerWidth\b)')
+PALIERS_INNERWIDTH_RE = re.compile(r'(?:\binnerWidth\s*[<>]=?\s*-?[0-9][0-9.]*)|(?:[0-9][0-9.]*\s*[<>]=?\s*(?:window\.)?\binnerWidth\b)')
 
 
 def check_paliers_text(text, label, skip=None):
@@ -920,6 +920,10 @@ def build_html(module_html_js, tile_uris, brand_uris):
       display: flex;
       flex-direction: column;
       gap: 28px;
+    }}
+    /* Grand écran : l'accueil s'élargit à 1 760 px (quatre outils de front) */
+    @media (min-width: 1600px) {{
+      .landing-inner {{ max-width: 1760px; }}
     }}
 
     #landing-insignia {{
