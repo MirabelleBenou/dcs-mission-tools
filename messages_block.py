@@ -4,7 +4,7 @@
 Rend le texte JavaScript du bloc : le toast, la fenêtre de confirmation et le sablier de la suite, le CSS du bandeau, la
 police Roboto Mono (@font-face en tête de la chaîne CSS, woff2 en base64, les mêmes octets que Mission Plan), et
 deux gestes communs : le signe de repli (.mtb-chev) et le menu des actions rares de la barre du bas (.mtb-menu-wrap).
-Six points d'entrée, et rien d'autre de public :
+Sept points d'entrée, et rien d'autre de public :
   - mtbToast(msg, type)                       type : success, info (défaut), warn, error ; l'icône vient de window.mtbIcon (bloc des
                                               icônes : success, info, warn, error), au filet de la couleur du type ; durées : success
                                               2 s, info 3 s, warn 5 s, error 6 s ; une erreur ou un avertissement se ferme d'un
@@ -20,8 +20,12 @@ Six points d'entrée, et rien d'autre de public :
                                               role="alert" id="…"> (l'icône error, puis le texte), relie le champ par aria-describedby,
                                               ne touche pas à la valeur, donne le focus au champ et le fait défiler à l'écran ; un second
                                               appel sur le même champ remplace le message ;
-  - mtbFieldClear(champ)                      retire la marque, le message et le lien ; le bloc l'appelle de lui-même au premier input
-                                              ou pointerdown sur le champ marqué.
+  - mtbFieldClear(champ)                      retire la marque, le message et le lien ; le bloc l'appelle de lui-même à la première
+                                              frappe (input) dans le champ marqué (un simple toucher ne la retire pas) ; la page l'appelle
+                                              quand l'outil réécrit lui-même la valeur du champ (↺) ;
+  - mtbFieldClearAll(racine)                  appelle mtbFieldClear sur chaque champ marqué de racine (défaut : document) ; la page
+                                              l'appelle quand l'outil remplace le contenu d'un écran (Tout annuler, chargement d'un
+                                              fichier, remise à zéro, nouveau rendu).
 Le bloc ne dépend d'aucune fonction de la page : les textes lui sont passés déjà traduits. Il se sert de window.mtbIcon (bloc des
 icônes, placé avant lui). Il pose aussi la règle commune du focus au clavier : :focus-visible, contour de 2 px à l'accent,
 décalé de 2 px (I12). Le CSS est dans le bloc
@@ -315,11 +319,17 @@ html, body { overscroll-behavior-y: contain; }
       if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
     } catch (e) {}
   }
-  /* Toucher le champ marqué retire la marque : une frappe (input) ou un toucher (pointerdown). */
-  ['input', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => {
+  function mtbFieldClearAll(root) {
+    try {
+      const r = root && root.querySelectorAll ? root : document;
+      r.querySelectorAll('.mtb-field-err').forEach(mtbFieldClear);
+    } catch (e) {}
+  }
+  /* La première frappe dans le champ marqué retire la marque ; un toucher ou un Tab qui ne change rien la laisse. */
+  document.addEventListener('input', e => {
     const f = e.target && e.target.closest ? e.target.closest('.mtb-field-err') : null;
     if (f) mtbFieldClear(f);
-  }, true));
+  }, true);
 
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
      forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
@@ -343,6 +353,7 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbOutName = mtbOutName;
   window.mtbFieldError = mtbFieldError;
   window.mtbFieldClear = mtbFieldClear;
+  window.mtbFieldClearAll = mtbFieldClearAll;
 })();
 """
 

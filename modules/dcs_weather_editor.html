@@ -2042,6 +2042,7 @@ function bindEdits() {
     setModified(dateEl, rbDate, 'date' in UI_STATE.edits);
   };
   rbDate.onclick = () => {
+    mtbFieldClear(dateEl);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
     const { year, month, day } = weather.date;
     dateEl.value = year && month && day
       ? `${year.value}-${pad2(month.value)}-${pad2(day.value)}`
@@ -2061,6 +2062,7 @@ function bindEdits() {
     setModified(timeEl, rbTime, 'startTime' in UI_STATE.edits);
   };
   rbTime.onclick = () => {
+    mtbFieldClear(timeEl);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
     const s = weather.startTime ? weather.startTime.value : 0;
     timeEl.value = `${pad2(Math.floor(s/3600))}:${pad2(Math.floor((s%3600)/60))}`;
     delete UI_STATE.edits['startTime'];
@@ -2082,6 +2084,7 @@ function bindEdits() {
       setModified(dirEl, rbDir, editKeyDir in UI_STATE.edits);
     };
     rbDir.onclick = () => {
+      mtbFieldClear(dirEl);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
       dirEl.value = levelData?.dir?.value ?? '';
       delete UI_STATE.edits[editKeyDir];
       setModified(dirEl, rbDir, false);
@@ -2103,6 +2106,7 @@ function bindEdits() {
       setModified(speedEl, rbSpeed, editKeySpeed in UI_STATE.edits);
     };
     rbSpeed.onclick = () => {
+      mtbFieldClear(speedEl);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
       const orig = levelData?.speed?.value ?? '';
       speedEl.value = orig;
       ktEl.textContent = orig !== '' ? ktText(orig) + ' kt' : '—';
@@ -2169,6 +2173,7 @@ function bindEdits() {
     validateBase(baseEl);
   };
   rbBase.onclick = () => {
+    mtbFieldClear(baseEl);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
     baseEl.value = weather.clouds.base?.value ?? '';
     delete UI_STATE.edits['base'];
     setModified(baseEl, rbBase, false);
@@ -2263,6 +2268,7 @@ async function loadMizFile(file) {
     headerMiz.classList.remove('empty');
 
     // Rendu UI
+    mtbFieldClearAll();
     renderUI();
     enableEdits();
     bindEdits();
@@ -2287,6 +2293,7 @@ async function loadMizFile(file) {
 function resetToDropZone() {
   UI_STATE.model = null;
   UI_STATE.edits = {};
+  mtbFieldClearAll();
 
   document.getElementById('main-ui').classList.add('hidden');
   document.getElementById('modifications-bar').classList.add('hidden');
@@ -2316,6 +2323,7 @@ document.getElementById('btn-revert-all').addEventListener('click', async functi
   });
   if (!revert) return;
   UI_STATE.edits = {};
+  mtbFieldClearAll();
   renderUI();
   enableEdits();
   bindEdits();
@@ -2576,6 +2584,7 @@ async function handleSave() {
     UI_STATE.edits = {};
 
     // 7. Re-rendu UI + re-bind
+    mtbFieldClearAll();
     renderUI();
     enableEdits();
     bindEdits();
@@ -2881,11 +2890,17 @@ html, body { overscroll-behavior-y: contain; }
       if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
     } catch (e) {}
   }
-  /* Toucher le champ marqué retire la marque : une frappe (input) ou un toucher (pointerdown). */
-  ['input', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => {
+  function mtbFieldClearAll(root) {
+    try {
+      const r = root && root.querySelectorAll ? root : document;
+      r.querySelectorAll('.mtb-field-err').forEach(mtbFieldClear);
+    } catch (e) {}
+  }
+  /* La première frappe dans le champ marqué retire la marque ; un toucher ou un Tab qui ne change rien la laisse. */
+  document.addEventListener('input', e => {
     const f = e.target && e.target.closest ? e.target.closest('.mtb-field-err') : null;
     if (f) mtbFieldClear(f);
-  }, true));
+  }, true);
 
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
      forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
@@ -2909,6 +2924,7 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbOutName = mtbOutName;
   window.mtbFieldError = mtbFieldError;
   window.mtbFieldClear = mtbFieldClear;
+  window.mtbFieldClearAll = mtbFieldClearAll;
 })();
 /* ===== FIN DES MESSAGES ===== */
 

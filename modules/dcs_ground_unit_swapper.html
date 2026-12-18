@@ -5845,11 +5845,17 @@ html, body { overscroll-behavior-y: contain; }
       if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
     } catch (e) {}
   }
-  /* Toucher le champ marqué retire la marque : une frappe (input) ou un toucher (pointerdown). */
-  ['input', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => {
+  function mtbFieldClearAll(root) {
+    try {
+      const r = root && root.querySelectorAll ? root : document;
+      r.querySelectorAll('.mtb-field-err').forEach(mtbFieldClear);
+    } catch (e) {}
+  }
+  /* La première frappe dans le champ marqué retire la marque ; un toucher ou un Tab qui ne change rien la laisse. */
+  document.addEventListener('input', e => {
     const f = e.target && e.target.closest ? e.target.closest('.mtb-field-err') : null;
     if (f) mtbFieldClear(f);
-  }, true));
+  }, true);
 
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
      forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
@@ -5873,6 +5879,7 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbOutName = mtbOutName;
   window.mtbFieldError = mtbFieldError;
   window.mtbFieldClear = mtbFieldClear;
+  window.mtbFieldClearAll = mtbFieldClearAll;
 })();
 /* ===== FIN DES MESSAGES ===== */
 

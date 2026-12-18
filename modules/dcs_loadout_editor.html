@@ -14856,7 +14856,7 @@ function fillSettings(type) {
   syncFuelSlider(); syncGunSlider();
   renderEquipment(type);
 }
-function resetSettings() { clearSetTouch(); fillSettings(panelType()); }
+function resetSettings() { clearSetTouch(); mtbFieldClearAll(); fillSettings(panelType()); }
 
 // ── Équipement : les options de l'éditeur de DCS (AIRCRAFT_MASSES[type].options), réglées pour les appareils cochés ─────────────────────
 const EQ_FR = {
@@ -15336,6 +15336,7 @@ async function loadMiz(file) {
     UI_STATE.choice = { type: null, loadout: null, livery: null, country: null };
     resetFilterControls();
 
+    mtbFieldClearAll();
     renderAll();
     document.getElementById('drop-zone').classList.add('hidden');
     document.getElementById('main-ui').classList.remove('hidden');
@@ -16537,6 +16538,7 @@ document.getElementById('btn-revert-all').addEventListener('click', async () => 
   if (!revert) return;
   UI_STATE.edits.clear();
   UI_STATE.rev++;
+  mtbFieldClearAll();
   renderAll();
 });
 
@@ -16839,6 +16841,7 @@ function returnToDropZone() {
   UI_STATE.edits = new Map();
   UI_STATE.selected = new Set();
   UI_STATE.rev++;
+  mtbFieldClearAll();
   document.getElementById('main-ui').classList.add('hidden');
   document.getElementById('modifications-bar').classList.add('hidden');
   document.getElementById('drop-zone').classList.remove('hidden');
@@ -17155,11 +17158,17 @@ html, body { overscroll-behavior-y: contain; }
       if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
     } catch (e) {}
   }
-  /* Toucher le champ marqué retire la marque : une frappe (input) ou un toucher (pointerdown). */
-  ['input', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => {
+  function mtbFieldClearAll(root) {
+    try {
+      const r = root && root.querySelectorAll ? root : document;
+      r.querySelectorAll('.mtb-field-err').forEach(mtbFieldClear);
+    } catch (e) {}
+  }
+  /* La première frappe dans le champ marqué retire la marque ; un toucher ou un Tab qui ne change rien la laisse. */
+  document.addEventListener('input', e => {
     const f = e.target && e.target.closest ? e.target.closest('.mtb-field-err') : null;
     if (f) mtbFieldClear(f);
-  }, true));
+  }, true);
 
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
      forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
@@ -17183,6 +17192,7 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbOutName = mtbOutName;
   window.mtbFieldError = mtbFieldError;
   window.mtbFieldClear = mtbFieldClear;
+  window.mtbFieldClearAll = mtbFieldClearAll;
 })();
 /* ===== FIN DES MESSAGES ===== */
 

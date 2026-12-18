@@ -2296,6 +2296,7 @@ document.getElementById('btn-load-new').addEventListener('click', async function
   }
   // Reset state
   UI_STATE.edits.clear();
+  mtbFieldClearAll();
   UI_STATE.model = null;
   UI_STATE.typeViews = [];
   UI_STATE.cardStates.clear();
@@ -2637,6 +2638,7 @@ document.getElementById('select-all-types').addEventListener('change', function(
 // (Étape B ajoutera le rendu réel)
 // ════════════════════════════════════════════════════════════════════════════
 function renderCards() {
+  mtbFieldClearAll();  // le re-rendu remplace les champs : plus de marque d'une saisie refusée
   const list = document.getElementById('cards-list');
   list.classList.remove('hidden');
   list.innerHTML = '';
@@ -2981,6 +2983,7 @@ function attachCardListeners(body, targetSlots, view) {
       // Remettre l'input à la valeur originale
       const inp = btn.closest('.group-freq-row') && btn.closest('.group-freq-row').querySelector('.freq-input');
       if (inp) {
+        mtbFieldClear(inp);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
         const orig = parseFloat(inp.dataset.orig);
         inp.value = Number(orig).toFixed(3);
         refreshInputState(inp, false, orig);
@@ -2992,6 +2995,7 @@ function attachCardListeners(body, targetSlots, view) {
       // Remettre l'input à la valeur originale
       const inp = btn.closest('td') && btn.closest('td').querySelector('.freq-input');
       if (inp) {
+        mtbFieldClear(inp);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
         const orig = parseFloat(inp.dataset.orig);
         inp.value = Number(orig).toFixed(3);
         refreshInputState(inp, false, orig);
@@ -3456,6 +3460,7 @@ document.getElementById('btn-undo-all').addEventListener('click', async () => {
   });
   if (!revert) return;
   UI_STATE.edits.clear();
+  mtbFieldClearAll();
   updateModCount();
   if (UI_STATE.model) renderCards();
 });
@@ -3741,11 +3746,17 @@ html, body { overscroll-behavior-y: contain; }
       if (field.scrollIntoView) field.scrollIntoView({ block: 'nearest' });
     } catch (e) {}
   }
-  /* Toucher le champ marqué retire la marque : une frappe (input) ou un toucher (pointerdown). */
-  ['input', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => {
+  function mtbFieldClearAll(root) {
+    try {
+      const r = root && root.querySelectorAll ? root : document;
+      r.querySelectorAll('.mtb-field-err').forEach(mtbFieldClear);
+    } catch (e) {}
+  }
+  /* La première frappe dans le champ marqué retire la marque ; un toucher ou un Tab qui ne change rien la laisse. */
+  document.addEventListener('input', e => {
     const f = e.target && e.target.closest ? e.target.closest('.mtb-field-err') : null;
     if (f) mtbFieldClear(f);
-  }, true));
+  }, true);
 
   /* Nom d'un fichier écrit par un outil : <nom d'origine>_<jeton>_AAAAMMJJ-HHMMSS<ext>, heure locale. Les suffixes de cette
      forme qui finissent le nom d'origine (jeton MT, et les anciens jetons radios, swapped, weather, loadout) sont retirés d'abord, tous : un fichier
@@ -3769,6 +3780,7 @@ html, body { overscroll-behavior-y: contain; }
   window.mtbOutName = mtbOutName;
   window.mtbFieldError = mtbFieldError;
   window.mtbFieldClear = mtbFieldClear;
+  window.mtbFieldClearAll = mtbFieldClearAll;
 })();
 /* ===== FIN DES MESSAGES ===== */
 

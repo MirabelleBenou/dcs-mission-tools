@@ -33,7 +33,7 @@ The version shows once, at the bottom of the home screen: a released file shows 
 
 **Design review, part 3: messages, fields and icons**
 - The suite draws its own line icons instead of emoji, the same on every device; the Ground Unit Swapper marks unit families with NATO-style signs (no more headstone for infantry).
-- A refused entry stays in its field, marked, with the reason just below it; touching the field clears the mark.
+- A refused entry stays in its field, marked, with the reason just below it; typing in the field clears the mark.
 - A success message goes away after 2 seconds; an error stays at least 5 seconds and closes with a tap.
 - Every control shows a 2 px focus outline when reached with the keyboard.
 
