@@ -476,6 +476,8 @@
     th.sort-asc::after  { content: ' ▲'; color: var(--olive); }
     th.sort-desc::after { content: ' ▼'; color: var(--olive); }
     th.th-chk { width: 36px; }
+    /* Au doigt (I2) : la colonne de la case fait 44 px, sans marge intérieure */
+    @media (pointer: coarse) { #units-table th.th-chk, #units-table td:first-child { width: 44px; min-width: 44px; padding-left: 0; padding-right: 0; } }
 
     td {
       padding: 4px 10px;
@@ -483,6 +485,7 @@
       vertical-align: middle;
     }
     tr:hover td { background: var(--surface-2); }
+    #units-table tbody tr, #units-table tbody td.readonly { cursor: pointer; }   /* la ligne se coche (I2) */
     tr.row-modified td { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 
     /* Readonly cells */
@@ -4863,6 +4866,16 @@ document.getElementById('units-tbody').addEventListener('click', function(e) {
     return;
   }
 
+  // ── La ligne se coche (I2) : au-dessus du palier compact, un clic sur la ligne — hors champ, bouton, lien, étiquette, liste, et hors
+  // fin d'une sélection de texte — coche la case de la ligne ; son gestionnaire `change` fait le reste. Au compact, un toucher hors de la
+  // case ouvre le volet de l'unité (phone, plus bas).
+  if (!mph.phone.matches && !e.target.closest('input, select, button, a, label, .combobox-cell, .tbm-trigger, [role="button"]')
+      && !(window.getSelection && String(window.getSelection()))) {
+    const rowTr = e.target.closest('tr[data-unit-id]');
+    const rowChk = rowTr && rowTr.querySelector('.row-chk');
+    if (rowChk) { rowChk.click(); return; }
+  }
+
   // ── SharedCombobox sur cellule type ───────────────────────
   const cell = e.target.closest('.combobox-cell');
   if (!cell) return;
@@ -5642,10 +5655,12 @@ details[open] > summary > .mtb-chev { transform: rotate(90deg); }
 /* ── page retenue : pas de « tirer pour actualiser » ── */
 html, body { overscroll-behavior-y: contain; }
 /* ── au doigt : tout ce qui se touche fait au moins 44 px de haut et de large (cases à cocher, boutons radio et champs
-   cachés exclus) ; !important, pour que la règle vaille sur une taille posée localement par un id ou une classe ── */
+   cachés exclus : la case a sa règle dans le bloc du téléphone, son étiquette est ici) ; !important, pour que la règle vaille sur une taille posée localement par un id ou une classe ── */
 @media (pointer: coarse) {
   button, select, [role="button"], .tbm-trigger, .combobox-display, .combobox-cell, .chip,
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { min-height: 44px !important; min-width: 44px !important; }
+  /* l'étiquette d'une case à cocher fait 44 px de haut au moins (toute la ligne se touche), la case et son texte centrés en hauteur */
+  label:has(input[type="checkbox"]) { box-sizing: border-box; min-height: 44px !important; align-items: center; }
 }
 `;
   const MTB_MS = { success: 2000, info: 3000, warn: 5000, error: 6000 };
@@ -6574,15 +6589,18 @@ function tbmScrolled(e) {
 
   /* ── « Tout cocher » : la case de l'en-tête du tableau (caché au palier compact) passe en tête de la barre d'information, avec son libellé ── */
   .mph-checkall { display: flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding-right: 12px; color: var(--text-dim); font-size: 13px; cursor: pointer; }
+}
 
-  /* ── cases à cocher : 44 × 44, la case dessinée au centre ── */
-  #main-ui input[type="checkbox"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: inline-grid; place-content: center;
+/* ── cases à cocher (I2) : au doigt (pointer: coarse) ou au palier compact, une zone de 44 × 44 et la case dessinée au centre, à 24 px ;
+   à la souris, au-dessus du compact, la case native de l'outil ne change pas ── */
+@media (pointer: coarse), (max-width: 719px) {
+  #main-ui input[type="checkbox"], #cmp-modal input[type="checkbox"] { -webkit-appearance: none; appearance: none; box-sizing: border-box; display: inline-grid; place-content: center;
     flex: none; width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0; padding: 0; background: transparent; border: 0; cursor: pointer; }
-  #main-ui input[type="checkbox"]::before { content: ''; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--text-dim);
+  #main-ui input[type="checkbox"]::before, #cmp-modal input[type="checkbox"]::before { content: ''; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--text-dim);
     border-radius: 3px; background: var(--surface-2); }
-  #main-ui input[type="checkbox"]:checked::before { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 7.5l3.2 3.2L12 3.8' fill='none' stroke='%23111' stroke-width='2.2'/%3E%3C/svg%3E") center / 14px 14px no-repeat; }
-  #main-ui input[type="checkbox"]:indeterminate::before { border-color: var(--accent); background: linear-gradient(var(--accent), var(--accent)) center / 10px 2px no-repeat, var(--surface-2); }
-  #main-ui input[type="checkbox"]:disabled { opacity: .4; cursor: default; }
+  #main-ui input[type="checkbox"]:checked::before, #cmp-modal input[type="checkbox"]:checked::before { border-color: var(--accent); background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M2 7.5l3.2 3.2L12 3.8' fill='none' stroke='%23111' stroke-width='2.2'/%3E%3C/svg%3E") center / 16px 16px no-repeat; }
+  #main-ui input[type="checkbox"]:indeterminate::before, #cmp-modal input[type="checkbox"]:indeterminate::before { border-color: var(--accent); background: linear-gradient(var(--accent), var(--accent)) center / 12px 2px no-repeat, var(--surface-2); }
+  #main-ui input[type="checkbox"]:disabled, #cmp-modal input[type="checkbox"]:disabled { opacity: .4; cursor: default; }
 }
 `;
   let checkAllNode = null;   /* « Tout cocher » : { chk, bar, label, mark } */

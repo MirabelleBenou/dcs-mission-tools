@@ -117,10 +117,12 @@ details[open] > summary > .mtb-chev { transform: rotate(90deg); }
 /* ── page retenue : pas de « tirer pour actualiser » ── */
 html, body { overscroll-behavior-y: contain; }
 /* ── au doigt : tout ce qui se touche fait au moins 44 px de haut et de large (cases à cocher, boutons radio et champs
-   cachés exclus) ; !important, pour que la règle vaille sur une taille posée localement par un id ou une classe ── */
+   cachés exclus : la case a sa règle dans le bloc du téléphone, son étiquette est ici) ; !important, pour que la règle vaille sur une taille posée localement par un id ou une classe ── */
 @media (pointer: coarse) {
   button, select, [role="button"], .tbm-trigger, .combobox-display, .combobox-cell, .chip,
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) { min-height: 44px !important; min-width: 44px !important; }
+  /* l'étiquette d'une case à cocher fait 44 px de haut au moins (toute la ligne se touche), la case et son texte centrés en hauteur */
+  label:has(input[type="checkbox"]) { box-sizing: border-box; min-height: 44px !important; align-items: center; }
 }
 `;
   const MTB_MS = { success: 2000, info: 3000, warn: 5000, error: 6000 };
