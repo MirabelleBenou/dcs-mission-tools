@@ -30,13 +30,14 @@ from messages_block import build_block as build_messages_block, BLOCK_BEGIN as M
 from mobile_block import build_block as build_mobile_block, BLOCK_BEGIN as MOBILE_BEGIN, BLOCK_END as MOBILE_END
 from brand_block import build_block as build_brand_block, BLOCK_BEGIN as BRAND_BEGIN, BLOCK_END as BRAND_END
 from camp_block import build_block as build_camp_block, BLOCK_BEGIN as CAMP_BEGIN, BLOCK_END as CAMP_END
+from icones_block import build_block as build_icones_block, BLOCK_BEGIN as ICONES_BEGIN, BLOCK_END as ICONES_END
 from parser_block import build_block as build_parser_block, BLOCK_BEGIN as PARSER_BEGIN, BLOCK_END as PARSER_END
 from pays_block import build_block as build_pays_block, BLOCK_BEGIN as PAYS_BEGIN, BLOCK_END as PAYS_END
 from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN as SHELL_ONLY_BEGIN, BLOCK_END as SHELL_ONLY_END
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.4.0'
-DEV_BUILD   = 2   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 3   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -304,8 +305,9 @@ def check_messages_text(text, label):
                 f'(attendu : une fois, à l\'identique)')
     if text.count(MESSAGES_BEGIN) != 1 or text.count(MESSAGES_END) != 1:
         return f'Un marqueur du bloc des messages figure plusieurs fois dans {label}'
-    # Le bloc de la pastille de camp (camp_block.py) définit window.mtbCampBadge : il a sa propre garde (check_camp_block).
-    redef = MESSAGES_DEF_RE.search(text.replace(block, '', 1).replace(build_camp_block(), '', 1))
+    # Les blocs de la pastille de camp (camp_block.py, window.mtbCampBadge) et des icônes (icones_block.py, window.mtbIcon et
+    # window.mtbIconFill) ont chacun leur garde (check_camp_block, check_icones_block).
+    redef = MESSAGES_DEF_RE.search(text.replace(block, '', 1).replace(build_camp_block(), '', 1).replace(build_icones_block(), '', 1))
     if redef:
         return f'{label} définit « {redef.group(0).strip()} » hors des marqueurs du bloc des messages'
     return None
@@ -430,6 +432,46 @@ def check_camp_block():
             print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
             sys.exit(1)
         print(f'  [OK] Bloc de la pastille de camp identique à camp_block.py ({src})')
+
+
+# Les modules qui portent le bloc des icônes (icones_block.py) ; le shell construit le porte aussi (check_icones_text dans main()).
+ICONES_BLOCK_MODULES = ('modules/dcs_comm_plan_editor.html', 'modules/dcs_ground_unit_swapper.html',
+                        'modules/dcs_loadout_editor.html', 'modules/dcs_weather_editor.html')
+
+
+def check_icones_text(text, label):
+    """Le bloc des icônes (icones_block.build_block()) doit figurer exactement une fois, tel quel, dans `text`, dans un <script>
+    à lui, juste avant le <script> qui porte le bloc des messages. Rend le message d'erreur, ou None."""
+    try:
+        block = build_icones_block()
+    except Exception as exc:
+        return f'Le bloc des icônes ne se construit pas ({exc})'
+    if text.count(block) != 1 or text.count(ICONES_BEGIN) != 1 or text.count(ICONES_END) != 1:
+        return (f'Le bloc des icônes de {label} diffère de icones_block.py '
+                f'(attendu : une fois, à l\'identique)')
+    at = text.index(block)
+    if not text[:at].endswith('<script>\n') or not text[at + len(block):].startswith('</script>'):
+        return f'Le bloc des icônes de {label} n\'est pas dans un <script> à lui'
+    if MESSAGES_BEGIN in text and text.index(MESSAGES_BEGIN) < at:
+        return f'Le bloc des icônes de {label} doit précéder le bloc des messages'
+    return None
+
+
+def check_icones_block():
+    """Garde d'identité : le bloc des icônes doit figurer exactement une fois, tel quel, dans chacun des quatre modules.
+    Sinon le build s'arrête avant toute écriture."""
+    for src in ICONES_BLOCK_MODULES:
+        try:
+            with open(os.path.join(SCRIPT_DIR, src), 'r', encoding='utf-8') as fh:
+                html = fh.read()
+        except OSError as exc:
+            print(f'  [ERREUR] Module illisible ({exc}) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        err = check_icones_text(html, src)
+        if err:
+            print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        print(f'  [OK] Bloc des icônes identique à icones_block.py ({src})')
 
 
 # Définitions interdites hors du bloc : function retokenizeSafety, const|let|var retokenizeSafety, affectation à retokenizeSafety
@@ -637,6 +679,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     tile_le = tile_uris.get('le', '')
 
     messages_block = build_messages_block()
+    icones_block = build_icones_block()
 
     return f'''<!DOCTYPE html>
 <html lang="fr">
@@ -1260,6 +1303,9 @@ def build_html(module_html_js, tile_uris, brand_uris):
     <button class="wf-btn" id="wf-btn-clear" disabled data-i18n="wf.clear">Vider</button>
     <input type="file" id="wf-file-input" accept=".miz" style="display:none">
   </div>
+
+  <script>
+{icones_block}</script>
 
   <script>
     /* ═══════════════════════════════════════════
@@ -2029,6 +2075,7 @@ def main():
     check_radio_block()
     check_listes_block()
     check_camp_block()
+    check_icones_block()
     check_messages_block()
     check_mobile_block()
     check_brand_block()
@@ -2049,6 +2096,11 @@ def main():
         print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
         sys.exit(1)
     print('  [OK] Bloc des messages identique à messages_block.py (shell construit)')
+    err = check_icones_text(html.replace(module_html_js, '', 1), 'le shell construit')
+    if err:
+        print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    print('  [OK] Bloc des icônes identique à icones_block.py (shell construit)')
     shell_text = html.replace(module_html_js, '', 1)
     shell_only_body = build_shell_only_block().replace(SHELL_ONLY_BEGIN, '').replace(SHELL_ONLY_END, '').strip()
     for what, found in (('son marqueur de début', SHELL_ONLY_BEGIN in shell_text), ('son marqueur de fin', SHELL_ONLY_END in shell_text),
