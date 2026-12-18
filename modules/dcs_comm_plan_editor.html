@@ -535,13 +535,13 @@
     }
     .freq-input:hover  { border-color: var(--border); background: var(--surface-2); }
     .freq-input:focus  { border-color: var(--amber); background: var(--surface-2); color: var(--text); }
+    .freq-input[data-mixed] { color: var(--text-dim); font-style: italic; }
     .freq-input.modified {
       border-color: var(--amber);
       background: var(--amber-dim);
       color: var(--amber);
     }
     .freq-input.modified:focus { color: var(--amber); }
-    .freq-input[data-mixed] { color: var(--text-dim); font-style: italic; }
     .freq-input.out-of-band { color: var(--warn); border-color: var(--warn); }
     .freq-input.out-of-band::placeholder { color: var(--warn); }
     .radio-band {
