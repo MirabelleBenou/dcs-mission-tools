@@ -11,6 +11,17 @@ Each release is a GitHub release tagged `MT-V<major>.<minor>.<patch>` (up to 2.0
 
 The version shows once, at the bottom of the home screen: a released file shows its release number (`MT-V2.1.0`); between two releases, the hosted version shows its build number — `MT-V2.1.0+3` is the third update since 2.1.0.
 
+## Unreleased
+
+**Design review, part 1: in line with the suite's guide**
+- New home-screen pictures for the Comm Plan Editor, the Ground Unit Swapper and the Weather Editor, true to the Cold War: a field radio, an armoured column in a forest, an air base weather station.
+- On a touch screen, the home screen's tool cards lie flat and always show *Open module*.
+- The home screen no longer takes a .miz that holds no mission as the working file: it says so and keeps the previous one.
+- The Comm Plan Editor shows a changed frequency as the other tools do (border, tint and text in its colour, with ↺); an untouched frequency is underlined.
+- In French, the Comm Plan Editor and the Ground Unit Swapper name sides and aircraft categories in French, and count *1 slot*, *2 slots*; a channel that differs between slots reads *— mixte —*. In English, the Ground Unit Swapper says *Edit in one go*.
+- The Weather Editor says why a value is read-only or greyed out, writes knots with a decimal comma in French, and names its read-only fields in both languages.
+- The Ground Unit Swapper shows its read-only group and unit names in the suite's read-only style.
+
 ## MT-V2.4.0 — 2026-12-09
 
 **Loadout Editor: stores by category**

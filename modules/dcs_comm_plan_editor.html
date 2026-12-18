@@ -48,9 +48,6 @@
       --red-badge:    #5F1E1E;
       --neutral-badge:#3A3A1E;
 
-      /* ── Variante accent modification ───────────────────────────────────── */
-      --amber-mod:    #FFA500;
-
       --font-ui:   system-ui, -apple-system, "Segoe UI", sans-serif;
       --font-mono: "Roboto Mono", "Courier New", monospace;
     }
@@ -415,7 +412,7 @@
       transition: border-color 0.15s;
     }
     .type-card:focus-within { border-color: #444; }
-    .type-card.has-edits    { border-color: var(--amber-mod); }
+    .type-card.has-edits    { border-color: var(--amber); }
 
     .card-header {
       display: flex;
@@ -525,6 +522,7 @@
       width: 100%;
       background: transparent;
       border: 1px solid transparent;
+      border-bottom-color: var(--text-dim);
       border-radius: 3px;
       color: var(--text);
       font-family: var(--font-mono);
@@ -536,13 +534,14 @@
       min-width: 100px;
     }
     .freq-input:hover  { border-color: var(--border); background: var(--surface-2); }
-    .freq-input:focus  { border-color: var(--amber); background: var(--surface-2); color: var(--phosphor); }
+    .freq-input:focus  { border-color: var(--amber); background: var(--surface-2); color: var(--text); }
     .freq-input.modified {
-      border-color: var(--amber-mod);
-      border-width: 2px;
-      color: var(--phosphor);
+      border-color: var(--amber);
+      background: var(--amber-dim);
+      color: var(--amber);
     }
-    .freq-input[placeholder="~ multiples ~"] { color: var(--text-dim); font-style: italic; }
+    .freq-input.modified:focus { color: var(--amber); }
+    .freq-input[data-mixed] { color: var(--text-dim); font-style: italic; }
     .freq-input.out-of-band { color: var(--warn); border-color: var(--warn); }
     .freq-input.out-of-band::placeholder { color: var(--warn); }
     .radio-band {
@@ -741,9 +740,9 @@
     <label class="filter-label" for="filter-coalition" data-i18n="filter.coalition">Coalition</label>
     <select id="filter-coalition">
       <option value="" data-i18n="filter.all">Toutes</option>
-      <option value="blue">Blue</option>
-      <option value="red">Red</option>
-      <option value="neutrals">Neutrals</option>
+      <option value="blue" data-i18n="coal.blue">Bleu</option>
+      <option value="red" data-i18n="coal.red">Rouge</option>
+      <option value="neutrals" data-i18n="coal.neutrals">Neutres</option>
     </select>
   </div>
 
@@ -751,8 +750,8 @@
     <label class="filter-label" for="filter-category" data-i18n="filter.category">Catégorie</label>
     <select id="filter-category">
       <option value="" data-i18n="filter.all">Toutes</option>
-      <option value="helicopter">Helicopter</option>
-      <option value="plane">Plane</option>
+      <option value="helicopter" data-i18n="cat.helicopter">Hélicoptère</option>
+      <option value="plane" data-i18n="cat.plane">Avion</option>
     </select>
   </div>
 
@@ -892,7 +891,15 @@ const I18N = {
     'table.freq':              'Fréq (MHz)',
     'card.noRadioBody':        'Ce slot Client n\'a pas de bloc Radio dans le .miz. Aucune édition n\'est possible.',
     'card.groupFreqROInline':  'Fréquence groupe (lecture seule) :',
-    'card.slotCount':          '{n} slot(s)',
+    'card.slotCount.one':      '{n} slot',
+    'card.slotCount.other':    '{n} slots',
+    'card.noRadio':            'SANS RADIO',
+    'card.mixed':              '— mixte —',
+    'coal.blue':               'Bleu',
+    'coal.red':                'Rouge',
+    'coal.neutrals':           'Neutres',
+    'cat.plane':               'Avion',
+    'cat.helicopter':          'Hélicoptère',
     'card.slotMention':        'Modifications appliquées aux {n} slots de ce type',
     'card.variants':           '⚠ {n} variantes',
     'cell.undoTitle':          'Annuler',
@@ -973,7 +980,15 @@ const I18N = {
     'table.freq':              'Freq (MHz)',
     'card.noRadioBody':        'This Client slot has no Radio block in the .miz. No editing is possible.',
     'card.groupFreqROInline':  'Group frequency (read-only):',
-    'card.slotCount':          '{n} slot(s)',
+    'card.slotCount.one':      '{n} slot',
+    'card.slotCount.other':    '{n} slots',
+    'card.noRadio':            'NO RADIO',
+    'card.mixed':              '— mixed —',
+    'coal.blue':               'Blue',
+    'coal.red':                'Red',
+    'coal.neutrals':           'Neutrals',
+    'cat.plane':               'Plane',
+    'cat.helicopter':          'Helicopter',
     'card.slotMention':        'Changes applied to all {n} slots of this type',
     'card.variants':           '⚠ {n} variants',
     'cell.undoTitle':          'Undo',
@@ -1031,6 +1046,10 @@ function t(key, fallback) {
 function tn(key, n) {
   return t(key + (n > 1 ? '.other' : '.one')).replace('{n}', n);
 }
+
+// Camp et catégorie : le mot traduit s'il existe, sinon la valeur brute.
+function coalText(c) { return t('coal.' + c, c); }
+function catText(c)  { return t('cat.' + c, c); }
 
 const KEY_LANG = 'cpe_lang_v1';
 const LANG_KEYS = ['lang_v1', 'cpe_lang_v1', 'gus_lang_v1', 'wx_lang_v1', 'le_lang_v1'];
@@ -2610,10 +2629,8 @@ function undoGroupFreqEdit(slots) {
 function refreshInputState(input, isModified, originalValue) {
   if (isModified) {
     input.classList.add('modified');
-    input.style.color = 'var(--phosphor)';
   } else {
     input.classList.remove('modified');
-    input.style.color = '';
     if (originalValue !== undefined) input.value = Number(originalValue).toFixed(3);
   }
   // Afficher/cacher le bouton undo associé
@@ -2690,9 +2707,9 @@ function renderRadioTable(radio, type, groupModulation, isReadOnly, divergentCel
         : null;
       const isModified = editedFreq !== null;
       const freqVal    = isDivergent && !isModified ? '' : (isModified ? Number(editedFreq).toFixed(3) : Number(origFreq).toFixed(3));
-      const placeholder = isDivergent && !isModified ? '~ multiples ~' : '';
+      const placeholder = isDivergent && !isModified ? t('card.mixed') : '';
       const modCls  = isModified ? ' modified' : '';
-      const modColor = isModified ? 'style="color:var(--phosphor)"' : '';
+      const mixedAttr = isDivergent && !isModified ? ' data-mixed' : '';
       const undoDisplay = isModified ? 'inline-flex' : 'none';
       const oob = band && cellOutOfBand(type, radio.index, chNum, slots || null);
       const oobCls = oob ? ' out-of-band' : '';
@@ -2705,8 +2722,7 @@ function renderRadioTable(radio, type, groupModulation, isReadOnly, divergentCel
             <input class="freq-input${modCls}${oobCls}" type="number" step="0.001" min="${bandMin}" max="${bandMax}"${oobTitle}
               value="${esc(freqVal)}" placeholder="${esc(placeholder)}"
               data-orig="${esc(String(origFreq))}"
-              data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency"
-              ${modColor}>
+              data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency"${mixedAttr}>
             <button class="btn-undo-cell" type="button" title="${t('cell.undoTitle')}"
               style="display:${undoDisplay}" data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency">↺</button>
           </div>
@@ -2749,14 +2765,13 @@ function renderGroupFreqPanel(group, isReadOnly, slotKey) {
   const isModified  = editedFreq !== null;
   const freqVal     = isModified ? Number(editedFreq).toFixed(3) : Number(origFreq).toFixed(3);
   const modCls      = isModified ? ' modified' : '';
-  const modColor    = isModified ? 'style="color:var(--phosphor)"' : '';
   const undoDisplay = isModified ? 'inline-flex' : 'none';
 
   return `<div class="group-freq-panel">
     <h4>${t('card.groupFreqNoSync')}</h4>
     <div class="group-freq-row" style="display:flex;align-items:center;gap:8px">
       <input class="freq-input${modCls}" type="number" step="0.001" min="0" max="999.999"
-        value="${esc(freqVal)}" style="width:120px;${isModified?'color:var(--phosphor)':''}"
+        value="${esc(freqVal)}" style="width:120px;"
         data-orig="${esc(String(origFreq))}"
         data-radio="0" data-ch="0" data-field="groupFreq">
       <span style="color:var(--text-dim);font-size:13px">MHz</span>
@@ -2806,7 +2821,7 @@ function attachCardListeners(body, targetSlots, view) {
       if (band && !freqInBand(band, newValue)) {
         const sidB = slotId(targetSlots[0]);
         const kB   = editKey(sidB, parseInt(input.dataset.radio), parseInt(input.dataset.ch));
-        const isDivB = !!input.placeholder && input.placeholder.includes('multiples');
+        const isDivB = input.hasAttribute('data-mixed');
         if (isDivB && !UI_STATE.edits.has(kB)) input.value = '';
         else input.value = Number(UI_STATE.edits.has(kB) ? UI_STATE.edits.get(kB).newValue : parseFloat(input.dataset.orig)).toFixed(3);
         showBandError(input, band, newValue);
@@ -2815,7 +2830,7 @@ function attachCardListeners(body, targetSlots, view) {
       clearBandError(input);
     }
     // Cellule divergente : forcer l'application même si newValue = oldValue sur certains slots
-    const isDivergent = !!input.placeholder && input.placeholder.includes('multiples');
+    const isDivergent = input.hasAttribute('data-mixed');
 
     if (field === 'frequency') {
       const rIdx = parseInt(input.dataset.radio);
@@ -2914,13 +2929,13 @@ function renderTypeCard(view) {
     <span class="mtb-chev" aria-hidden="true"></span>
     <div style="flex:1;min-width:0">
       <div class="card-type-name">${esc(view.type)}</div>
-      <div class="card-subtitle">${esc(view.coalition)} / ${esc(view.category)} · ${t('card.slotCount').replace('{n}', view.slots.length)}</div>
+      <div class="card-subtitle">${esc(coalText(view.coalition))} / ${esc(catText(view.category))} · ${tn('card.slotCount', view.slots.length)}</div>
     </div>
     <div class="card-badges">
-      <span class="badge badge-${view.coalition}">${esc(view.coalition)}</span>
-      <span class="badge badge-${view.category==='helicopter'?'heli':'plane'}">${view.category==='helicopter'?'🚁':'✈'} ${esc(view.category)}</span>
+      <span class="badge badge-${view.coalition}">${esc(coalText(view.coalition))}</span>
+      <span class="badge badge-${view.category==='helicopter'?'heli':'plane'}">${view.category==='helicopter'?'🚁':'✈'} ${esc(catText(view.category))}</span>
       ${allNoRadio
-        ? '<span class="badge badge-noradio">SANS RADIO</span>'
+        ? `<span class="badge badge-noradio">${t('card.noRadio')}</span>`
         : isVariant && !st.splitIntoVariants
           ? `<span class="badge badge-variant">${t('card.variants').replace('{n}', conv.variants?.length||2)}</span>` : ''
       }

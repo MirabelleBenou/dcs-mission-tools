@@ -35,7 +35,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.4.0'
-DEV_BUILD   = 0   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 1   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -969,6 +969,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       transition: opacity .15s;
     }}
     .module-card:hover .card-launch-hint {{ opacity: 1; }}
+    .module-card:focus-visible .card-launch-hint {{ opacity: 1; }}
 
     /* ── Cartes fantômes ── */
     .module-card.ghost {{
@@ -1157,6 +1158,13 @@ def build_html(module_html_js, tile_uris, brand_uris):
     @media (hover: none) {{
       .module-card:hover {{ transform: none; }}
     }}
+    /* Au doigt : les cartes à plat (perspective et inclinaison retirées), l'action « Ouvrir le module » toujours visible. */
+    @media (hover: none), (pointer: coarse) {{
+      #cards-grid {{ perspective: none; }}
+      .module-card, .module-card.ghost, .module-card:hover {{ transform: none; }}
+      .module-card:hover .card-tile img {{ transform: none; filter: none; }}
+      .card-launch-hint {{ opacity: 1; }}
+    }}
     #btn-lang {{ min-height: 44px; min-width: 44px; }}
   </style>
 </head>
@@ -1195,7 +1203,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
         <div id="credits">
           <div class="credits-signature"><img src="{brand_picto}" alt="" width="18" height="18">Squadron Ready Room family</div>
-          <div class="credits-line">Based on Mission Tools by MirabelleBenou and the 4th VEAW virtual wing — <a href="https://github.com/MirabelleBenou/dcs-mission-tools" target="_blank" rel="noopener">github.com/MirabelleBenou/dcs-mission-tools</a> · <a href="https://github.com/MirabelleBenou/dcs-mission-tools/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0-or-later</a></div>
+          <div class="credits-line"><span data-i18n="credits.based">D'après Mission Tools, de MirabelleBenou et de l'escadre virtuelle 4th VEAW — </span><a href="https://github.com/MirabelleBenou/dcs-mission-tools" target="_blank" rel="noopener">github.com/MirabelleBenou/dcs-mission-tools</a> · <a href="https://github.com/MirabelleBenou/dcs-mission-tools/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0-or-later</a></div>
           <div class="credits-line"><span data-i18n="credits.data1">Données des appareils : </span><a href="https://github.com/pydcs/dcs" target="_blank" rel="noopener">pydcs</a><span data-i18n="credits.data2"> (LGPL-3.0-or-later) · vues de face : Goldwolf, DCS Reference Guide, avec son autorisation</span></div>{version_credits_line()}
         </div>
       </div>
@@ -1252,6 +1260,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'desc.wx': 'Édition des conditions météo dans les missions .miz DCS.',
         'desc.le': "Application en masse des emports et livrées d\'appareils (IA ou joueurs).",
         /* Crédits */
+        'credits.based': "D'après Mission Tools, de MirabelleBenou et de l'escadre virtuelle 4th VEAW — ",
         'credits.data1': 'Données des appareils : ',
         'credits.data2': ' (LGPL-3.0-or-later) · vues de face : Goldwolf, DCS Reference Guide, avec son autorisation',
 
@@ -1291,6 +1300,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'desc.wx': 'Weather conditions editor for DCS .miz missions.',
         'desc.le': 'Bulk-apply aircraft loadouts and liveries (AI or player).',
         /* Credits */
+        'credits.based': 'Based on Mission Tools by MirabelleBenou and the 4th VEAW virtual wing — ',
         'credits.data1': 'Aircraft data: ',
         'credits.data2': ' (LGPL-3.0-or-later) · front views: Goldwolf, DCS Reference Guide, used with permission',
 
@@ -1558,8 +1568,46 @@ def build_html(module_html_js, tile_uris, brand_uris):
       setWorkingFile(null);
     }}
 
-    /* Un fichier n'est gardé comme fichier de travail que si son nom finit par .miz (casse indifférente) et que ses
-       quatre premiers octets sont la signature d'une archive zip (50 4B 03 04). Sinon : toast, fichier de travail inchangé.
+    /* Vrai si l'archive zip (octets) a une entrée nommée exactement « mission » à la racine. Lit le répertoire central
+       sans bibliothèque ; toute lecture hors des bornes ou toute signature manquante rend faux, sans exception. Pas de zip64. */
+    function wfHasMissionEntry(bytes) {{
+      try {{
+        var n = bytes.length;
+        if (n < 22) return false;
+        var u16 = function(o) {{ return bytes[o] | (bytes[o + 1] << 8); }};
+        var u32 = function(o) {{ return (bytes[o] | (bytes[o + 1] << 8) | (bytes[o + 2] << 16) | (bytes[o + 3] << 24)) >>> 0; }};
+        var eocd = -1;
+        var lowest = Math.max(0, n - 22 - 65535);
+        for (var i = n - 22; i >= lowest; i--) {{
+          if (bytes[i] === 0x50 && bytes[i + 1] === 0x4B && bytes[i + 2] === 0x05 && bytes[i + 3] === 0x06) {{ eocd = i; break; }}
+        }}
+        if (eocd < 0) return false;
+        var count = u16(eocd + 10);
+        var cdSize = u32(eocd + 12);
+        var pos = u32(eocd + 16);
+        if (pos + cdSize > n) return false;
+        for (var k = 0; k < count; k++) {{
+          if (pos + 46 > n) return false;
+          if (bytes[pos] !== 0x50 || bytes[pos + 1] !== 0x4B || bytes[pos + 2] !== 0x01 || bytes[pos + 3] !== 0x02) return false;
+          var nameLen = u16(pos + 28), extraLen = u16(pos + 30), commentLen = u16(pos + 32);
+          var end = pos + 46 + nameLen + extraLen + commentLen;
+          if (end > n) return false;
+          if (nameLen === 7) {{
+            var name = '';
+            for (var j = 0; j < nameLen; j++) name += String.fromCharCode(bytes[pos + 46 + j]);
+            if (name === 'mission') return true;
+          }}
+          pos = end;
+        }}
+        return false;
+      }} catch (e) {{
+        return false;
+      }}
+    }}
+
+    /* Un fichier n'est gardé comme fichier de travail que si son nom finit par .miz (casse indifférente), que ses
+       quatre premiers octets sont la signature d'une archive zip (50 4B 03 04) et que l'archive porte une entrée « mission ».
+       Sinon : toast, fichier de travail inchangé.
        file == null : aucun fichier au nom en .miz n'a été déposé. */
     async function acceptWorkingFile(file) {{
       var ok = false;
@@ -1567,6 +1615,10 @@ def build_html(module_html_js, tile_uris, brand_uris):
         try {{
           var head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
           ok = head.length === 4 && head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04;
+          if (ok) {{
+            var bytes = new Uint8Array(await file.arrayBuffer());
+            ok = wfHasMissionEntry(bytes);
+          }}
         }} catch(e) {{
           console.error('[M·T] acceptWorkingFile — lecture impossible :', e);
         }}

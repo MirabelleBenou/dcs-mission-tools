@@ -608,11 +608,11 @@
         <span data-i18n="wind.col.level">Niveau</span>
         <span data-i18n="wind.col.dir">Direction (°)</span>
         <span data-i18n="wind.col.speed">Vitesse (m/s)</span>
-        <span>≈ kt</span>
+        <span data-i18n="wind.col.kt">≈ kt</span>
       </div>
       <div class="wx-grid wx-grid-4" style="row-gap:8px">
         <!-- Sol -->
-        <div class="wx-field wx-level"><span class="wx-label" data-i18n="wind.ground">Sol</span><div id="f-wind-ground-label" class="wx-value dim" data-i18n="wind.ground">Sol</div></div>
+        <div class="wx-field wx-level"><span class="wx-label">&nbsp;</span><div id="f-wind-ground-label" class="wx-value dim" data-i18n="wind.ground">Sol</div></div>
         <div class="wx-field"><span class="wx-label">&nbsp;</span><div class="wx-cell">
             <input id="f-wind-ground-dir"   class="wx-value" type="number" min="0" max="359" disabled>
             <button class="btn-rollback" id="rb-wind-ground-dir" data-i18n-title="tooltip.cancel" title="Annuler">↺</button>
@@ -621,7 +621,7 @@
             <input id="f-wind-ground-speed" class="wx-value" type="number" min="0" step="0.01" disabled>
             <button class="btn-rollback" id="rb-wind-ground-speed" data-i18n-title="tooltip.cancel" title="Annuler">↺</button>
           </div></div>
-        <div class="wx-field"><span class="wx-label">&nbsp;</span><div id="f-wind-ground-kt" class="wx-value dim"></div></div>
+        <div class="wx-field"><span class="wx-label">&nbsp;</span><div id="f-wind-ground-kt" class="wx-value dim" data-i18n-title="ro.title.kt"></div></div>
         <!-- 2000 m -->
         <div class="wx-field wx-level"><div class="wx-value dim">2 000 m</div></div>
         <div class="wx-field"><div class="wx-cell">
@@ -632,7 +632,7 @@
             <input id="f-wind-2000-speed" class="wx-value" type="number" min="0" step="0.01" disabled>
             <button class="btn-rollback" id="rb-wind-2000-speed" data-i18n-title="tooltip.cancel" title="Annuler">↺</button>
           </div></div>
-        <div class="wx-field"><div id="f-wind-2000-kt" class="wx-value dim"></div></div>
+        <div class="wx-field"><div id="f-wind-2000-kt" class="wx-value dim" data-i18n-title="ro.title.kt"></div></div>
         <!-- 8000 m -->
         <div class="wx-field wx-level"><div class="wx-value dim">8 000 m</div></div>
         <div class="wx-field"><div class="wx-cell">
@@ -643,7 +643,7 @@
             <input id="f-wind-8000-speed" class="wx-value" type="number" min="0" step="0.01" disabled>
             <button class="btn-rollback" id="rb-wind-8000-speed" data-i18n-title="tooltip.cancel" title="Annuler">↺</button>
           </div></div>
-        <div class="wx-field"><div id="f-wind-8000-kt" class="wx-value dim"></div></div>
+        <div class="wx-field"><div id="f-wind-8000-kt" class="wx-value dim" data-i18n-title="ro.title.kt"></div></div>
       </div>
     </div>
   </div>
@@ -685,8 +685,8 @@
           <div class="wx-cell">
             <select id="f-precip" class="wx-value" disabled>
               <option value="0" data-i18n="precip.none">Aucune</option>
-              <option value="1">🌧 Pluie</option>
-              <option value="2">⛈ Orage</option>
+              <option value="1" data-i18n="precip.rain">🌧 Pluie</option>
+              <option value="2" data-i18n="precip.storm">⛈ Orage</option>
             </select>
             <button class="btn-rollback" id="rb-precip" data-i18n-title="tooltip.cancel" title="Annuler">↺</button>
           </div>
@@ -704,15 +704,15 @@
   <details id="info-details">
     <summary><span class="mtb-chev" aria-hidden="true"></span><span data-i18n="section.info">ℹ Informations (lecture seule)</span></summary>
     <div class="wx-section-body">
-      <div class="wx-field"><span class="wx-label" data-i18n="label.qnh">QNH</span><div id="f-qnh" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label" data-i18n="label.temp">Température</span><div id="f-temp" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label" data-i18n="label.visibility">Visibilité</span><div id="f-visibility" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label">Fog</span><div id="f-fog" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label">Dust</span><div id="f-dust" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label" data-i18n="label.cyclones">Cyclones</span><div id="f-cyclones" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label">type_weather</span><div id="f-type-weather" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label">atmosphere_type</span><div id="f-atmo-type" class="wx-value dim"></div></div>
-      <div class="wx-field"><span class="wx-label" data-i18n="label.turbulence">Turbulence sol</span><div id="f-turbulence" class="wx-value dim"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.qnh">QNH</span><div id="f-qnh" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.temp">Température</span><div id="f-temp" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.visibility">Visibilité</span><div id="f-visibility" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.fog">Fog</span><div id="f-fog" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.dust">Dust</span><div id="f-dust" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.cyclones">Cyclones</span><div id="f-cyclones" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.typeWeather">Type de météo</span><div id="f-type-weather" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.atmoType">Type d'atmosphère</span><div id="f-atmo-type" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
+      <div class="wx-field"><span class="wx-label" data-i18n="label.turbulence">Turbulence sol</span><div id="f-turbulence" class="wx-value dim" data-i18n-title="ro.title.read"></div></div>
     </div>
   </details>
 
@@ -819,7 +819,16 @@ const I18N = {
     'label.temp':              'Température',
     'label.visibility':        'Visibilité',
     'label.cyclones':          'Cyclones',
+    'label.fog':               'Fog',
+    'label.dust':              'Dust',
+    'label.typeWeather':       'Type de météo',
+    'label.atmoType':          'Type d\'atmosphère',
     'label.turbulence':        'Turbulence sol',
+    'wind.col.kt':             '≈ kt',
+    'ro.title.read':           'Lu dans la mission — non modifiable ici',
+    'ro.title.kt':             'Calculé depuis la vitesse en m/s',
+    'precip.lockedTitle':      'Seulement avec un préréglage de nuages pluvieux',
+    'title.outOfRange':        'Hors plage pour ce préréglage ({min}–{max} m)',
     'btn.loadNew':             '📂 Charger un autre .miz',
     'btn.save':                '💾 Sauvegarder',
     'footer.more':             'Plus d’actions',
@@ -892,7 +901,16 @@ const I18N = {
     'label.temp':              'Temperature',
     'label.visibility':        'Visibility',
     'label.cyclones':          'Cyclones',
+    'label.fog':               'Fog',
+    'label.dust':              'Dust',
+    'label.typeWeather':       'Weather type',
+    'label.atmoType':          'Atmosphere type',
     'label.turbulence':        'Ground turbulence',
+    'wind.col.kt':             '≈ kt',
+    'ro.title.read':           'Read from the mission — not editable here',
+    'ro.title.kt':             'Worked out from the speed in m/s',
+    'precip.lockedTitle':      'Only with a rainy cloud preset',
+    'title.outOfRange':        'Out of range for this preset ({min}–{max} m)',
     'btn.loadNew':             '📂 Load another .miz',
     'btn.save':                '💾 Save',
     'footer.more':             'More actions',
@@ -1019,6 +1037,7 @@ function setLang(lang, fromStorage) {
   try { shown = snapshotEditable(); } catch(e) { console.warn('[i18n] snapshot:', e); }
   try { renderUI(); } catch(e) { console.warn('[i18n] renderUI:', e); }
   try { if (shown) restoreEditable(shown); } catch(e) { console.warn('[i18n] restore:', e); }
+  try { if (shown) { refreshPrecipTitle(); validateBase(document.getElementById('f-base')); } } catch(e) { console.warn('[i18n] titles:', e); }
   try { updateModCount(); } catch(e) { console.warn('[i18n] updateModCount:', e); }
 }
 
@@ -1070,7 +1089,7 @@ function restoreEditable(snap) {
   // Valeurs dérivées de ce qui est montré, dans la langue courante
   ['ground', '2000', '8000'].forEach(lv => {
     const v = parseFloat(document.getElementById(`f-wind-${lv}-speed`).value);
-    document.getElementById(`f-wind-${lv}-kt`).textContent = !isNaN(v) ? msToKt(v) + ' kt' : '—';
+    document.getElementById(`f-wind-${lv}-kt`).textContent = !isNaN(v) ? ktText(v) + ' kt' : '—';
   });
   syncPresetTrigger(document.getElementById('f-preset').value);
 }
@@ -1462,6 +1481,12 @@ function msToKt(ms) {
   return (ms * 1.94384).toFixed(1);
 }
 
+// Les nœuds à afficher : virgule décimale en français (texte seulement ; msToKt ne sert jamais à la valeur d'un champ).
+function ktText(ms) {
+  const s = msToKt(ms);
+  return CURRENT_LANG === 'fr' ? s.replace('.', ',') : s;
+}
+
 function pad2(n) { return String(n).padStart(2, '0'); }
 
 // QNH : mmHg → hPa
@@ -1687,7 +1712,7 @@ function renderUI() {
     document.getElementById(`f-wind-${prefix}-dir`).value   = dir;
     document.getElementById(`f-wind-${prefix}-speed`).value = speed !== '' ? speed : '';
     document.getElementById(`f-wind-${prefix}-kt`).textContent =
-      speed !== '' ? msToKt(speed) + ' kt' : '—';
+      speed !== '' ? ktText(speed) + ' kt' : '—';
   }
   fillWind('ground', wind.atGround);
   fillWind('2000',   wind.at2000);
@@ -1821,7 +1846,7 @@ function validateBase(baseEl) {
   const outOfRange = !isNaN(val) && (val < preset.baseMin || val > preset.baseMax);
   baseEl.classList.toggle('out-of-range', outOfRange);
   if (outOfRange) {
-    baseEl.title = `Hors plage pour ce preset (${preset.baseMin}–${preset.baseMax} m)`;
+    baseEl.title = t('title.outOfRange').split('{min}').join(preset.baseMin).split('{max}').join(preset.baseMax);
   } else {
     baseEl.title = '';
   }
@@ -1839,6 +1864,19 @@ function updatePrecipLock(presetId) {
     registerEdit('iprecptns', 0);
     if (rbPrecip2) setModified(precipEl2, rbPrecip2, 'iprecptns' in UI_STATE.edits);
   }
+  refreshPrecipTitle();
+}
+
+// Le `title` du champ Précipitations (et de son bouton de liste) dit pourquoi il est grisé ; activé, il n'en porte aucun.
+function refreshPrecipTitle() {
+  const sel = document.getElementById('f-precip');
+  if (!sel) return;
+  const trig = sel.parentNode ? sel.parentNode.querySelector('.tbm-trigger') : null;
+  [sel, trig].forEach(el => {
+    if (!el) return;
+    if (sel.disabled) el.title = t('precip.lockedTitle');
+    else el.removeAttribute('title');
+  });
 }
 
 // Active tous les inputs éditables
@@ -1929,14 +1967,14 @@ function bindEdits() {
 
     speedEl.oninput = () => {
       const v = parseFloat(speedEl.value);
-      ktEl.textContent = !isNaN(v) ? msToKt(v) + ' kt' : '—';
+      ktEl.textContent = !isNaN(v) ? ktText(v) + ' kt' : '—';
     };
     speedEl.onchange = () => {
       const sv = Number(speedEl.value);
       if (speedEl.value === '' || !isFinite(sv) || sv < 0 || speedEl.value.charAt(0) === '-') {
         refuseEdit(speedEl, editKeySpeed, 'range.speed');
         const orig = speedEl.value;
-        ktEl.textContent = orig !== '' && !isNaN(parseFloat(orig)) ? msToKt(parseFloat(orig)) + ' kt' : '—';
+        ktEl.textContent = orig !== '' && !isNaN(parseFloat(orig)) ? ktText(parseFloat(orig)) + ' kt' : '—';
         return;
       }
       registerEdit(editKeySpeed, parseFloat(speedEl.value));
@@ -1945,7 +1983,7 @@ function bindEdits() {
     rbSpeed.onclick = () => {
       const orig = levelData?.speed?.value ?? '';
       speedEl.value = orig;
-      ktEl.textContent = orig !== '' ? msToKt(orig) + ' kt' : '—';
+      ktEl.textContent = orig !== '' ? ktText(orig) + ' kt' : '—';
       delete UI_STATE.edits[editKeySpeed];
       setModified(speedEl, rbSpeed, false);
       updateModCount();

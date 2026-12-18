@@ -490,7 +490,8 @@
     /* Readonly cells */
     td.readonly {
       color: var(--text-dim);
-      background: rgba(0,0,0,0.15);
+      font-family: var(--font-mono);
+      background: rgba(0,0,0,0.18);
       cursor: default;
     }
     tr:hover td.readonly { background: rgba(0,0,0,0.2); }
@@ -770,9 +771,9 @@
       <label class="filter-label" data-i18n="filter.coalition">Coalition</label>
       <select id="filter-coalition" style="max-width:150px">
         <option value="" data-i18n="filter.all">Toutes</option>
-        <option value="blue">🔵 Blue</option>
-        <option value="red">🔴 Red</option>
-        <option value="neutrals">⚪ Neutrals</option>
+        <option value="blue" data-i18n="filter.coal.blue">🔵 Bleu</option>
+        <option value="red" data-i18n="filter.coal.red">🔴 Rouge</option>
+        <option value="neutrals" data-i18n="filter.coal.neutrals">⚪ Neutres</option>
       </select>
     </div>
     <div class="filter-group">
@@ -916,6 +917,12 @@ const I18N = {
     'filter.activeMany':           '{n} filtres actifs',
     'filter.coalition':            'Coalition',
     'filter.all':                  'Toutes',
+    'coal.blue':                   'Bleu',
+    'coal.red':                    'Rouge',
+    'coal.neutrals':               'Neutres',
+    'filter.coal.blue':            '🔵 Bleu',
+    'filter.coal.red':             '🔴 Rouge',
+    'filter.coal.neutrals':        '⚪ Neutres',
     'filter.group':                'Groupe',
     'filter.group.all':            'Tous les groupes',
     'filter.unit':                 'Unité',
@@ -1054,6 +1061,12 @@ const I18N = {
     'filter.activeMany':           '{n} active filters',
     'filter.coalition':            'Coalition',
     'filter.all':                  'All',
+    'coal.blue':                   'Blue',
+    'coal.red':                    'Red',
+    'coal.neutrals':               'Neutrals',
+    'filter.coal.blue':            '🔵 Blue',
+    'filter.coal.red':             '🔴 Red',
+    'filter.coal.neutrals':        '⚪ Neutrals',
     'filter.group':                'Group',
     'filter.group.all':            'All groups',
     'filter.unit':                 'Unit',
@@ -1065,8 +1078,8 @@ const I18N = {
     'filter.families.invertBtn':   '↺ Invert',
     'filter.search':               'Free search',
     'filter.search.ph':            'Group / Unit / Type\u2026',
-    'bulk.label':                  'Bulk edit:',
-    'bulk.fold':                   'Bulk edit',
+    'bulk.label':                  'Edit in one go:',
+    'bulk.fold':                   'Edit in one go',
     'bulk.chip':                   'In one go',
     'bulk.replace':                'Replace',
     'bulk.by':                     'with',
@@ -1227,6 +1240,7 @@ function setLang(lang, fromStorage) {
   updateFlagButton();
   updateDocTitle();
   try { applyI18nStatic(); } catch(e) { console.warn('[i18n] applyI18nStatic:', e); }
+  try { updateCoalitionOptionTexts(); } catch(e) { console.warn('[i18n] updateCoalitionOptionTexts:', e); }
   try { renderAll(); } catch(e) { console.warn('[i18n] renderAll:', e); }
   try {
     const ph = t('bulk.skill.unchanged');
@@ -4359,6 +4373,17 @@ function fillFilterSelect(id, allKey, items) {
   sel.value = keep ? cur : '';
 }
 
+// Les options du filtre Coalition : le mot de la langue courante, puis le compte du modèle chargé.
+function updateCoalitionOptionTexts() {
+  const model = UI_STATE.model;
+  if (!model) return;
+  const coalSel = document.getElementById('filter-coalition');
+  const coals = model.indices.coalitions;
+  coalSel.options[1].text = `${t('filter.coal.blue')} (${coals.blue})`;
+  coalSel.options[2].text = `${t('filter.coal.red')} (${coals.red})`;
+  coalSel.options[3].text = `${t('filter.coal.neutrals')} (${coals.neutrals})`;
+}
+
 function buildFilterOptions() {
   const model = UI_STATE.model;
 
@@ -4399,11 +4424,7 @@ function buildFilterOptions() {
   SharedCombobox.setOptions(toOptions);
 
   // Compteurs coalition dans le filtre
-  const coalSel = document.getElementById('filter-coalition');
-  const coals = model.indices.coalitions;
-  coalSel.options[1].text = `🔵 Blue (${coals.blue})`;
-  coalSel.options[2].text = `🔴 Red (${coals.red})`;
-  coalSel.options[3].text = `⚪ Neutrals (${coals.neutrals})`;
+  updateCoalitionOptionTexts();
 
   // Total
   document.getElementById('count-total').textContent = model.units.length;
@@ -4567,7 +4588,7 @@ function renderTable(rows) {
 
     html += `<tr class="${isMod ? 'row-modified' : ''}" data-unit-id="${unit.unitId}" data-idx="${idx}">
       <td><input type="checkbox" class="row-chk" data-unit-id="${unit.unitId}" data-row-idx="${idx}" ${isSelected ? 'checked' : ''}></td>
-      <td><span class="coal-badge ${coalClass}">${unit.coalition}</span></td>
+      <td><span class="coal-badge ${coalClass}">${t('coal.' + unit.coalition, unit.coalition)}</span></td>
       <td class="td-country">
         <div style="display:flex;align-items:center;gap:4px">
           <span class="country-cell${countryChanged ? ' changed' : ''}">${escHtml(gusCurName(unit))}</span>
