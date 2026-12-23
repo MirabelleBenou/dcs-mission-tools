@@ -98,7 +98,7 @@ The Loadout Editor **applies a loadout that already exists in the mission** — 
 
 - **Fully offline** — one HTML file, no install, no server, no internet
 - **One page, four editors** — bundled tiles, a single working `.miz` shared between tools
-- **Shared working file** — the same `.miz` flows from one tool to the next; edits accumulate until you save
+- **Shared working file** — the same `.miz` flows from one tool to the next: leaving a tool keeps its edits in the mission, and one **Save** downloads it whole
 - **Surgical, non-destructive** — patched in place; a new `.miz` is downloaded, the original is untouched
 - **Strict preservation** — read-only groups/units, kept companion files
 - **Bilingual** — full FR / EN toggle, choice remembered

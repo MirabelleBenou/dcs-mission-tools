@@ -50,6 +50,14 @@ The version shows once, at the bottom of the home screen: a released file shows 
 - The unit families of the Ground Unit Swapper are easier to read, Artillery, Radar and Unknown above all.
 - Placeholder texts are grey, no longer in italics.
 
+**One mission, one save**
+- Leaving a tool keeps its changes in the mission, with no question and no download: the next tool starts from them.
+- *Save*, in any tool or on the home screen, downloads the whole mission as one file; the home screen shows what is left to save, tool by tool.
+- Changes made in one tool can no longer be overwritten by another tool left open.
+- *Back to the original mission*, on the home screen, drops everything the tools wrote since the file was loaded.
+- Leaving a tool with a refused entry asks first; *Undo all* covers the changes made since the tool was opened or last saved.
+- Loading another .miz, or clearing the working file, asks first when there are changes left to save.
+
 ## MT-V2.4.0 — 2026-12-09
 
 **Loadout Editor: stores by category**

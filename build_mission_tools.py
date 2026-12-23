@@ -1331,6 +1331,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     #wf-more[hidden] {{ display: none; }}
     #wf-btn-more {{ width: 44px; height: 44px; padding: 0; }}
     #wf-btn-more.mtb-menu-btn::after {{ content: none; }}
+    #wf-more .mtb-menu > button {{ gap: 6px; }}
 
     /* ── Barre du fichier de travail sur deux rangées au palier compact : le nom passe à la ligne au lieu d'être coupé,
        les boutons sont sur leur propre rangée, à droite. Sa hauteur réelle est reportée dans --wf-bar-h (script). ── */

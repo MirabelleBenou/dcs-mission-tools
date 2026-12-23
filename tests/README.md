@@ -1,12 +1,13 @@
 # Tests
 
-Two benches, both run **from the repository root**. Neither touches the repository: the missions the round-trip bench writes
+Two benches and a browser test, all run **from the repository root**. None touches the repository: the missions they write
 go to a temporary folder.
 
 | Bench | Command | Needs |
 |---|---|---|
 | Lua table separators | `python3 -B tests/test_lua_separators.py` | Python 3.10 or later, and Node |
 | Round trips | `python3 -B tests/run_roundtrips.py [mission.miz ...]` | Python 3.10 or later, `pip install playwright lupa`, a Chromium for Playwright, `dist/dcs_mission_tools.html` built |
+| One mission, one save | `python3 -B -m pytest -q tests/test_une_sauvegarde.py` | the same, and `pytest` |
 
 `pip install -r tests/requirements.txt` installs the Python packages. Playwright needs a Chromium: either `playwright install chromium`,
 or point `PLAYWRIGHT_BROWSERS_PATH` at a folder that already has one.
@@ -21,11 +22,19 @@ without one separator is refused if the separator stood between two fields and a
 doubled separator, or one right after a `{`, is refused. One `[OK]` line per module and sample with its number of cases; the
 first wrong case prints a `[FAIL]` line that names it, and the exit code is 1.
 
+## One mission, one save — `test_une_sauvegarde.py`
+
+What it proves, through the built shell on `fixtures/demo_mission.miz`, every value being read in the downloaded `.miz`: leaving a
+tool keeps its changes in the working mission with no download, and one *Save* — at home or in a tool — downloads them all in one
+compressed file; a tool reopened loses nothing; a write that fails changes nothing and keeps the person in the tool; a refused
+value is asked about before leaving, by « ◄ Mission Tools » and by the browser's back button; *Back to the original mission* and
+*Clear* reach the tools. **Rebuild `dist/` before running it.**
+
 ## Round trips — `run_roundtrips.py`
 
 **The trials go through the shell.** A tool no longer runs on its own: a module file opened alone shows one line that points to Mission Tools.
 So every case opens `dist/dcs_mission_tools.html` (the built file, never `modules/`), enters the tool by its tile, and does in the tool's
-iframe what a person does on screen; a mission is loaded through the tool's own `#file-input`, as the shell does with the working file.
+iframe what a person does on screen; a mission is loaded through the tool's own `#file-input`, as a person does.
 **Rebuild `dist/` before running the bench** (`python3 build_mission_tools.py`); the bench exits with code 2 if `dist/` is not built.
 
 What it proves: a mission survives each tool that writes a `.miz`, and what the tools write is a mission that DCS-side Lua reads.
