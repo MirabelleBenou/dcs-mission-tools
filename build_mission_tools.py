@@ -37,7 +37,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.4.0'
-DEV_BUILD   = 4   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 5   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -667,6 +667,70 @@ def check_paliers():
             print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
             sys.exit(1)
         print(f'  [OK] Largeurs de requête : les quatre paliers seulement ({name})')
+
+
+# ── La typographie (I3, I4) ──────────────────────────────────────────────────────────────────────────────────────────────
+# Sept tailles pour toute la suite, par jetons ; aucune italique (aucune n'est embarquée) ; Oswald et Roboto Mono, jamais la police du
+# système. Le module seul (shell_only_block.py et ses copies) n'a aucun style : il est hors de la garde.
+TYPO_JETONS = '--fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 24px; --fs-xxl: 40px;'
+TYPO_REFUS = (
+    (re.compile(r'(?<![\w-])font(?:-size)?\s*:\s*[^;\'"{}\n]*?(?<![\w.])[0-9]*\.?[0-9]+px'),
+     'est une taille en dur (une taille prend un jeton --fs-…)'),
+    (re.compile(r'font-style\s*:\s*italic'), 'est une italique (aucune italique n\'est embarquée)'),
+    (re.compile(r'system-ui'), 'est la police du système (Oswald ou Roboto Mono seulement)'),
+)
+TYPO_JETON_RE = re.compile(r'--fs-[a-z]+\s*:')
+
+
+def check_typo_text(text, label, first_line=1, root=False):
+    """Refuse dans `text` une taille de police en px, une italique, system-ui, et toute ligne qui définit un jeton --fs-… sans être
+    celle des sept jetons ; avec `root`, le premier :root doit porter cette ligne. Les copies du module seul ne sont pas lues.
+    `first_line` : rang de la première ligne de `text` dans son fichier. Rend le message d'erreur (fichier et ligne), ou None."""
+    start, end = text.find(SHELL_ONLY_BEGIN), text.find(SHELL_ONLY_END)
+    if start >= 0 and end > start:
+        text = text[:start] + '\n' * text.count('\n', start, end) + text[end:]
+    def line_of(i):
+        return first_line + text.count('\n', 0, i)
+    for regex, why in TYPO_REFUS:
+        m = regex.search(text)
+        if m:
+            return f'{label}, ligne {line_of(m.start())} : « {m.group(0)} » {why}'
+    for m in TYPO_JETON_RE.finditer(text):
+        a, b = text.rfind('\n', 0, m.start()) + 1, text.find('\n', m.start())
+        if text[a:b if b >= 0 else len(text)].strip() != TYPO_JETONS:
+            return f'{label}, ligne {line_of(m.start())} : la ligne des sept jetons de taille n\'est pas celle de la suite'
+    if root:
+        at = text.find(':root')
+        close = text.find('}', text.find('{', at) + 1) if at >= 0 else -1
+        # Dans le gabarit du shell (f-string), les accolades du CSS sont doublées : le premier « } » ferme bien le :root.
+        lines = text[at:close].split('\n') if at >= 0 and close >= 0 else []
+        if TYPO_JETONS not in [line.strip() for line in lines]:
+            return f'{label}, ligne {line_of(max(at, 0))} : le :root ne porte pas la ligne des sept jetons de taille'
+    return None
+
+
+def check_typo():
+    """Garde de la typographie : les quatre modules, les blocs communs (sauf shell_only_block.py) et le CSS du shell (le corps de
+    build_html). Sinon le build s'arrête avant toute écriture."""
+    modules = [mod['src'] for mod in MODULES]
+    blocks = sorted(f for f in os.listdir(SCRIPT_DIR) if f.endswith('_block.py') and f != 'shell_only_block.py')
+    for name in modules + blocks + [os.path.basename(__file__)]:
+        try:
+            with open(os.path.join(SCRIPT_DIR, name), 'r', encoding='utf-8') as fh:
+                text = fh.read()
+        except OSError as exc:
+            print(f'  [ERREUR] {name} illisible ({exc}) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        label, first_line = name, 1
+        if name == os.path.basename(__file__):
+            start = text.index('\ndef build_html(') + 1
+            label, first_line = f'{name} (le shell)', text.count('\n', 0, start) + 1
+            text = text[start:text.index('\ndef ', start)]
+        err = check_typo_text(text, label, first_line, root=name not in blocks)
+        if err:
+            print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        print(f'  [OK] Typographie : l\'échelle, aucune italique, aucune police du système ({label})')
 
 
 def build_module_html_js(modules):
@@ -2140,6 +2204,7 @@ def main():
     check_pays_block()
     check_shell_only_block()
     check_paliers()
+    check_typo()
 
     print('\n[2/4] Encodage modules HTML…')
     module_html_js = build_module_html_js(MODULES)
