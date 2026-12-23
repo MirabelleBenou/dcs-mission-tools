@@ -72,7 +72,7 @@ select[data-tbm-src] { display: none !important; }
 .tbm-opt .tbm-mark { width: 7px; height: 7px; flex: none; transform: rotate(45deg); border: 1px solid var(--text-dim); box-sizing: border-box; }
 .tbm-opt.active, .tbm-opt:hover { background: var(--surface-2); background: color-mix(in srgb, var(--tbm-accent) 15%, transparent); color: var(--tbm-accent); }
 .tbm-opt.active .tbm-mark, .tbm-opt:hover .tbm-mark { border-color: var(--tbm-accent); }
-.tbm-opt[aria-selected="true"] { color: var(--tbm-accent); font-weight: 700; }
+.tbm-opt[aria-selected="true"] { color: var(--tbm-accent); font-weight: 600; }
 .tbm-opt[aria-selected="true"]::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; background: var(--tbm-accent); }
 .tbm-opt[aria-selected="true"] .tbm-mark { background: var(--tbm-accent); border-color: var(--tbm-accent); }
 .tbm-opt[aria-disabled="true"] { color: var(--text-dim); cursor: not-allowed; background: none; }

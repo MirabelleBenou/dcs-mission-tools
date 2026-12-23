@@ -773,7 +773,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
       --fam-infra:    #8A8A8A;
       --fam-unknown:  #5A5A5A;
 
-      --font-ui:   system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-ui:   "Oswald", "Arial Narrow", sans-serif;
+      --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-base: 16px; --fs-lg: 18px; --fs-xl: 24px; --fs-xxl: 40px;
       --font-mono: "Roboto Mono", "Courier New", monospace;
 
       /* Accent shell M·T */
@@ -937,7 +938,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     .landing-tagline {{
       text-align: center;
       color: #BFBFBF;
-      font-family: var(--font-mono);
+      font-family: var(--font-ui);
       font-size: var(--fs-md);
       letter-spacing: 0.15em;
       text-transform: uppercase;
@@ -962,7 +963,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     #credits .credits-signature img {{ vertical-align: -4px; margin-right: 8px; }}
     #credits .credits-line + .credits-line {{ margin-top: 6px; }}
     .section-title {{
-      font-family: var(--font-mono);
+      font-family: var(--font-ui);
       font-size: var(--fs-md);
       letter-spacing: 0.2em;
       text-transform: uppercase;
@@ -1095,7 +1096,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       display: flex;
       align-items: center;
       gap: 6px;
-      font-family: var(--font-mono);
+      font-family: var(--font-ui);
       font-size: var(--fs-sm);
       color: var(--card-accent, var(--text-dim));
       letter-spacing: 0.1em;
@@ -1118,7 +1119,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       position: absolute;
       top: 10px;
       right: 10px;
-      font-family: var(--font-mono);
+      font-family: var(--font-ui);
       font-size: var(--fs-sm);
       letter-spacing: 0.1em;
       text-transform: uppercase;
@@ -1163,7 +1164,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       align-items: center;
       justify-content: center;
       background: var(--bg);
-      font-family: var(--font-mono);
+      font-family: var(--font-ui);
       font-size: var(--fs-sm);
       color: var(--text-dim);
       letter-spacing: 0.1em;
@@ -1191,7 +1192,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     #wf-bar.in-module {{ display: none; }}
 
     #wf-bar .wf-label {{
-      font-family: var(--font-mono);
+      font-family: var(--font-ui);
       font-size: var(--fs-sm);
       letter-spacing: 0.12em;
       text-transform: uppercase;
@@ -1210,14 +1211,13 @@ def build_html(module_html_js, tile_uris, brand_uris):
     }}
     #wf-bar .wf-filename.empty {{
       color: var(--text-dim);
-      font-style: italic;
     }}
     #wf-bar .wf-btn {{
       background: transparent;
       border: 1px solid var(--border);
       border-radius: 3px;
       padding: 4px 12px;
-      font-family: var(--font-mono);
+      font-family: var(--font-ui);
       font-size: var(--fs-sm);
       letter-spacing: 0.05em;
       color: var(--text-dim);
@@ -1959,7 +1959,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
             var back = doc.createElement('button');
             back.className = 'mt-back-injected';
             back.innerHTML = '<span class="mti-slot">' + window.mtbIcon('back') + '</span><span>Mission Tools</span>';
-            back.style.cssText = 'display:inline-flex;align-items:center;font-family:"Roboto Mono",monospace;font-size:var(--fs-sm);cursor:pointer;color:#C9A64A;'
+            back.style.cssText = 'display:inline-flex;align-items:center;font-family:"Oswald","Arial Narrow",sans-serif;font-size:var(--fs-sm);cursor:pointer;color:#C9A64A;'
               + 'background:transparent;border:1px solid #C9A64A;border-radius:3px;padding:4px 10px;'
               + 'margin-right:12px;letter-spacing:.03em;min-height:44px;flex-shrink:0;';
             back.addEventListener('click', goHub);
