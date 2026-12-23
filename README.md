@@ -24,7 +24,7 @@ Mission Tools is designed to be used **where you actually fly** — on a tablet 
 
 - **Touch-first UI** — touch-friendly controls (every button, list and field at least 44 px to the finger), drag-and-drop the `.miz`, no tiny desktop-only controls
 - **Responsive layout** — adapts from desktop down to phone
-- **Phone layout** — under 600 px wide, a one-line header, folded filters, a one-row bottom bar and lists shown as cards; a tablet or an unfolded phone keeps the full layout
+- **Four screen sizes** — phone, tablet, desktop and wide screen; on a phone, a one-line header, folded filters, a one-row bottom bar and lists shown as cards
 - **Rotation-safe** — keeps working when you flip the tablet between landscape and portrait
 - **No install** — open a link or a single file in the mobile browser; works offline once loaded
 - **Edit on the go** — drop a `.miz`, edit, and save a new one straight from the device
@@ -36,7 +36,7 @@ Mission Tools edits the **actual mission file**, with surgical precision and not
 - **100% local** — JSZip is bundled in; the `.miz` is never uploaded
 - **Surgical patching** — the `.miz` is patched in place, not rewritten from scratch
 - **Strict preservation** — critical data is kept intact (groups/units are read-only so CTLD/MOOSE scripts don't break; the mission's companion files are preserved)
-- **Non-destructive** — saving downloads a new `.miz`; your original stays as-is
+- **Non-destructive** — saving downloads a new `.miz`; your original stays as-is, and *Back to the original mission* drops everything the tools wrote
 
 ## 🧰 The suite
 
@@ -45,7 +45,7 @@ The landing page presents each editor as a tile. Active tools open in place.
 | Tool                            | What it does                                                                                                                | Status      |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | **Comm Plan Editor** (`C·P`)    | Edit the communications plan — radio frequencies and presets                                                                | ✅ live     |
-| **Ground Unit Swapper** (`G·U`) | Bulk-swap ground unit types and skill, filtered by coalition / group / family — among the types already in the mission      | ✅ live     |
+| **Ground Unit Swapper** (`G·U`) | Bulk-swap ground unit types (among those already in the mission) and skill, by coalition / group / family; change country      | ✅ live     |
 | **Weather Editor** (`W·X`)      | Edit date/time, wind layers, clouds and precipitation — 34 presets                                                          | ✅ live     |
 | **Loadout Editor** (`L·E`)      | Bulk-apply loadouts, liveries, fuel and countermeasures; compose a loadout on a front view; move a group to another country | ✅ live     |
 
@@ -67,6 +67,7 @@ The Ground Unit Swapper lets you **bulk-swap ground unit types and skill** acros
 - **Filter** by coalition, group and **family** — Armor, Artillery, **AirDef** (SAM + AAA), Radar / EWR, **Unarmed** (logistics + infrastructure / C2), Infantry
 - **Swap by type** — change unit types in bulk, among the types already in the mission (add a new type in the DCS Mission Editor first); livery is preserved
 - **Skill editable** — Average / Good / High / Excellent
+- **Change a group's country** — the whole group moves, to the other side if the country belongs to it; countries that do not have one of its vehicles are greyed out
 - **Safe by design** — `Client` / `Player` units excluded; **group and unit names are strictly read-only** so CTLD / MOOSE / scripted logic keeps working
 - **Bilingual FR / EN**, choice remembered
 
@@ -91,7 +92,7 @@ The Loadout Editor **applies a loadout that already exists in the mission** — 
 - **Compose a loadout** — station by station on a front view of the aircraft (45 types), following the station rules of the DCS World mission editor (54 types): a clashing weapon is greyed out, a missing companion is named
 - **Estimated weight** — empty weight with the aircraft's equipment, fuel, stores and gun rounds, counted as the DCS mission editor does, for 167 aircraft types, in kg or lbs
 - **Change a group's country** — within its side or to the other side; the callsign follows the new country and the summary warns about links to the former side
-- **Written back safely** — each payload is replaced whole, then re-read and verified before the download is offered
+- **Written back safely** — each payload is replaced whole, then re-read and verified before it goes into the mission
 - **Bilingual FR / EN**, choice remembered
 
 ## ✨ Features
@@ -105,7 +106,7 @@ The Loadout Editor **applies a loadout that already exists in the mission** — 
 
 ## 📸 Screenshots
 
-**The board** — four editors on one offline page, FR/EN
+**The home screen** — four editors on one offline page, FR/EN, and what is left to save
 
 ![board](docs/screenshots/landing.jpg)
 
@@ -150,7 +151,7 @@ In both cases, **Save** downloads a new `.miz` (your original is left untouched)
 
 ## 📓 Changelog
 
-See [CHANGELOG.md](https://github.com/MirabelleBenou/dcs-mission-tools/blob/main/CHANGELOG.md) for the per-tool version history.
+See [CHANGELOG.md](https://github.com/MirabelleBenou/dcs-mission-tools/blob/main/CHANGELOG.md) for the version history.
 
 ## 🏗️ Building from source
 
@@ -175,7 +176,7 @@ The module sources are read from `modules/` and the output is written to `dist/d
 ```
 .
 ├── build_mission_tools.py     # shell + bundler (embeds modules + tiles), with the build guards
-├── *_block.py                 # shared blocks copied byte-for-byte into each tool (parser, messages, lists, radio, phone, brand, standalone guard)
+├── *_block.py                 # shared blocks copied byte-for-byte into each tool (parser, messages, lists, icons, credits, saving, radio, phone, brand, standalone guard)
 ├── modules/                   # the four tools, bundled by the build (source of truth)
 │   ├── dcs_comm_plan_editor.html
 │   ├── dcs_ground_unit_swapper.html

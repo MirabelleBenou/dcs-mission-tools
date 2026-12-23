@@ -11,59 +11,47 @@ Each release is a GitHub release tagged `MT-V<major>.<minor>.<patch>` (up to 2.0
 
 The version shows once, at the bottom of the home screen: a released file shows its release number (`MT-V2.1.0`); between two releases, the hosted version shows its build number — `MT-V2.1.0+3` is the third update since 2.1.0.
 
-## Unreleased
-
-**Design review, part 1: in line with the suite's guide**
-- New home-screen pictures for the Comm Plan Editor, the Ground Unit Swapper and the Weather Editor, true to the Cold War: a field radio, an armoured column in a forest, an air base weather station.
-- On a touch screen, the home screen's tool cards lie flat and always show *Open module*.
-- The home screen no longer takes a .miz that holds no mission as the working file: it says so and keeps the previous one.
-- The Comm Plan Editor shows a changed frequency as the other tools do (border, tint and text in its colour, with ↺); an untouched frequency is underlined.
-- In French, the Comm Plan Editor and the Ground Unit Swapper name sides and aircraft categories in French, and count *1 slot*, *2 slots*; a channel that differs between slots reads *— mixte —*. In English, the Ground Unit Swapper says *Edit in one go*.
-- The Weather Editor says why a value is read-only or greyed out, writes knots with a decimal comma in French, and names its read-only fields in both languages.
-- The Ground Unit Swapper shows its read-only group and unit names in the suite's read-only style.
-
-**Design review, part 2: colours and states**
-- The four tools name a saved mission the same way, *<mission>_MT_<date>-<time>.miz*; a file saved by an earlier version does not pile up suffixes.
-- *Save* is the only filled button of each tool.
-- The Comm Plan Editor, the Ground Unit Swapper and the Loadout Editor show a side the same way: its name, with a square for blue, a diamond for red and a circle for neutrals.
-- The Ground Unit Swapper and the Weather Editor gain *Undo all*, and the bottom bar reads in the same order in the four tools.
-- The Comm Plan Editor counts a change made once for several slots as one change (*1 change · 2 slots*), and its type cards keep the aircraft name on one line, with side, category and number of slots below it.
-- The Loadout Editor writes *▲ MAX* before a mass above the maximum.
-- Softer text and error colours on the dark theme; the home screen takes the gold of the wing's badge.
-
-**Design review, part 3: messages, fields and icons**
-- The suite draws its own line icons instead of emoji, the same on every device; the Ground Unit Swapper marks unit families with NATO-style signs (no more headstone for infantry).
-- A refused entry stays in its field, marked, with the reason just below it; typing in the field clears the mark.
-- A success message goes away after 2 seconds; an error stays at least 5 seconds and closes with a tap.
-- Every control shows a 2 px focus outline when reached with the keyboard.
-
-**Design review, part 4: screen sizes and touch**
-- The layout follows four screen sizes shared by the whole suite (phone, tablet, desktop, wide screen) instead of a single 600 px threshold; on a wide screen, fields and cards keep a sensible width and more cards sit side by side.
-- The home screen shows the tools two by two on a tablet.
-- The coalition of a unit stays visible at every screen size, phone included.
-- On a touch screen, check boxes are drawn larger inside a 44 px touch area; a click or tap anywhere on a unit's row ticks it.
-- Undo all in the Loadout Editor keeps the mark on a refused setting; a field's error message follows a change of language.
-
-**Design review, part 5: type**
-- Titles, labels, buttons and messages are set in Oswald, data in Roboto Mono; both are embedded, so the suite looks the same on every device.
-- No text is smaller than 12 px, and the whole suite uses a single scale of seven sizes; the tool's name stands out in its header.
-- The unit families of the Ground Unit Swapper are easier to read, Artillery, Radar and Unknown above all.
-- Placeholder texts are grey, no longer in italics.
+## MT-V3.0.0 — 2026-12-23
 
 **One mission, one save**
 - Leaving a tool keeps its changes in the mission, with no question and no download: the next tool starts from them.
 - *Save*, in any tool or on the home screen, downloads the whole mission as one file; the home screen shows what is left to save, tool by tool.
 - Changes made in one tool can no longer be overwritten by another tool left open.
 - *Back to the original mission*, on the home screen, drops everything the tools wrote since the file was loaded.
-- Leaving a tool with a refused entry asks first; *Undo all* covers the changes made since the tool was opened or last saved.
-- Loading another .miz, or clearing the working file, asks first when there are changes left to save.
+- Loading another .miz, or clearing the working file, asks first when there are changes left to save; a .miz that holds no mission is refused and the previous one stays.
+- The four tools name a saved mission the same way, *<mission>_MT_<date>-<time>.miz*; a file saved by an earlier version does not pile up suffixes.
 
-**Date, time and credits**
-- The Weather Editor writes the date in the language of the tool, *14/06/2026* in French and *2026-06-14* in English, and the time on 24 hours, whatever the browser.
-- The start time is named for what it is in DCS: the local time of the theatre, no longer UTC.
-- A date or a time can be typed without separators (*0630*).
+**A new look**
+- Titles, labels, buttons and messages are set in Oswald, data in Roboto Mono; both are embedded, so the suite looks the same on every device. No text is smaller than 12 px.
+- The suite draws its own line icons instead of emoji; the Ground Unit Swapper marks unit families with NATO-style signs.
+- Softer text and error colours on the dark theme, the gold of the insignia on the home screen, and *Save* as the only filled button of each tool.
+- New home-screen pictures for the Comm Plan Editor, the Ground Unit Swapper and the Weather Editor: a field radio, an armoured column in a forest, an air base weather station.
 - Credits open from a small *i*, on the home screen, on each tool's empty screen and on the aircraft drawing of the Loadout Editor.
-- In the Comm Plan Editor, a refused frequency stays in its field when the language changes.
+
+**Phone, tablet and wide screen**
+- The layout follows four screen sizes (phone, tablet, desktop, wide screen) instead of a single 600 px threshold: the home screen shows the tools two by two on a tablet, and more cards sit side by side on a wide screen.
+- On a touch screen, check boxes are drawn larger inside a 44 px touch area, and the home screen's tool cards lie flat and always show *Open module*. A click or tap anywhere on a unit's row ticks it.
+
+**The same rules in the four tools**
+- A refused entry stays in its field, marked, with the reason just below it, in the language of the tool; typing in the field clears the mark. Leaving a tool with a refused entry asks first.
+- *Undo all* is in the four tools and covers the changes made since the tool was opened or last saved; the bottom bar reads in the same order everywhere.
+- A side is shown the same way everywhere, at every screen size: its name, with a square for blue, a diamond for red and a circle for neutrals.
+- A success message goes away after 2 seconds; an error stays at least 5 seconds and closes with a tap.
+- Every control shows a focus outline when reached with the keyboard.
+
+**Weather Editor**
+- The date is written in the language of the tool, *14/06/2026* in French and *2026-06-14* in English, and the time on 24 hours, whatever the browser. Both can be typed without separators (*0630*).
+- The start time is named for what it is in DCS: the local time of the theatre, no longer UTC.
+- A value that is read-only or greyed out says why; knots take a decimal comma in French.
+
+**Comm Plan Editor**
+- A changed frequency shows as in the other tools (border, tint and text in its colour, with ↺), and a change made once for several slots counts as one (*1 change · 2 slots*).
+- Type cards keep the aircraft name on one line, with side, category and number of slots below it.
+- In French, sides and aircraft categories are named in French; a channel that differs between slots reads *— mixte —*.
+
+**Ground Unit Swapper and Loadout Editor**
+- The unit families of the Ground Unit Swapper are easier to read, Artillery, Radar and Unknown above all.
+- The Loadout Editor writes *▲ MAX* before a mass above the maximum.
 
 ## MT-V2.4.0 — 2026-12-09
 
