@@ -1310,10 +1310,11 @@ const I18N = {
     'footer.save.titleDisabled':   'Aucune modification à sauvegarder',
     'footer.save.titleEnabled.one':   'Sauvegarder {n} modification',
     'footer.save.titleEnabled.other': 'Sauvegarder {n} modifications',
-    'confirm.revertAll':           'Les modifications non sauvegardées seront perdues.',
+    'confirm.revertAll':           'Les modifications en cours dans cet outil seront perdues.',
     'confirm.revertAll.title':     'Tout annuler ?',
     'confirm.revertAll.ok':        'Tout annuler',
     'confirm.revertAll.cancel':    'Garder',
+    'toast.writeError':        'L\'écriture a échoué : la mission n\'a pas changé, vos modifications restent dans l\'outil.',
     'confirm.pendingLost':         'Les modifications en attente seront perdues.',
     'confirm.pendingLost.title':   'Charger un autre .miz ?',
     'confirm.pendingLost.ok':      'Charger',
@@ -1338,7 +1339,6 @@ const I18N = {
     'toast.sep':                   ' : ',
     'toast.duplicates.one':        '{n} appareil à identifiant en double : non modifiable',
     'toast.duplicates.other':      '{n} appareils à identifiant en double : non modifiables',
-    'toast.savedReopen':           'Fichier enregistré ; rouvrez-le pour continuer',
     'table.notRepro':              'Emport non reproductible : ni emport ni réglage possible',
     'bar.none':                    'Choisissez un emport, des réglages, l’équipement ou une livrée',
     'bar.eq.on':                   '{l} : oui',
@@ -1372,10 +1372,6 @@ const I18N = {
     'bar.liverySame':              '« {name} » — déjà portée par les appareils cochés',
     'bar.applyN':                  'Appliquer à la sélection ({n})',
     'toast.badValue':              'Valeur invalide : {field}',
-    'toast.saved.one':             '{file} sauvegardé — {n} modification',
-    'toast.saved.other':           '{file} sauvegardé — {n} modifications',
-    'toast.saveError':             'La sauvegarde a échoué : rien n\'a été téléchargé, vos modifications sont gardées.',
-    'toast.saveCheckError':        'Le fichier téléchargé n\'a pas pu être vérifié : ne l\'utilisez pas. Vos modifications sont gardées.',
     'spinner.loading':             'Chargement…',
     'spinner.parsing':             'Lecture du .miz…',
     'spinner.patching':            'Écriture des modifications…',
@@ -1533,10 +1529,11 @@ const I18N = {
     'footer.save.titleDisabled':   'No changes to save',
     'footer.save.titleEnabled.one':   'Save {n} change',
     'footer.save.titleEnabled.other': 'Save {n} changes',
-    'confirm.revertAll':           'Unsaved changes will be lost.',
+    'confirm.revertAll':           'The changes in progress in this tool will be lost.',
     'confirm.revertAll.title':     'Undo all changes?',
     'confirm.revertAll.ok':        'Undo all',
     'confirm.revertAll.cancel':    'Keep',
+    'toast.writeError':        'Writing failed: the mission has not changed, your changes stay in the tool.',
     'confirm.pendingLost':         'Pending changes will be lost.',
     'confirm.pendingLost.title':   'Load another .miz?',
     'confirm.pendingLost.ok':      'Load',
@@ -1561,7 +1558,6 @@ const I18N = {
     'toast.sep':                   ': ',
     'toast.duplicates.one':        '{n} aircraft with a duplicate unit id: cannot be modified',
     'toast.duplicates.other':      '{n} aircraft with a duplicate unit id: cannot be modified',
-    'toast.savedReopen':           'File saved; reopen it to continue',
     'table.notRepro':              'Payload not reproducible: no loadout or setting can be applied',
     'bar.none':                    'Choose a loadout, settings, equipment or a livery',
     'bar.eq.on':                   '{l}: yes',
@@ -1595,10 +1591,6 @@ const I18N = {
     'bar.liverySame':              '“{name}” — already worn by the selected aircraft',
     'bar.applyN':                  'Apply to selection ({n})',
     'toast.badValue':              'Invalid value: {field}',
-    'toast.saved.one':             '{file} saved — {n} change',
-    'toast.saved.other':           '{file} saved — {n} changes',
-    'toast.saveError':             'Saving failed: nothing was downloaded, your changes are kept.',
-    'toast.saveCheckError':        'The downloaded file could not be checked: do not use it. Your changes are kept.',
     'spinner.loading':             'Loading…',
     'spinner.parsing':             'Reading the .miz…',
     'spinner.patching':            'Writing changes…',
@@ -13939,7 +13931,7 @@ async function rebuildMizHQ(patchedSrc) {
   if (otherFiles) {
     Object.entries(otherFiles).forEach(function([name, data]) { newZip.file(name, data, { createFolders: false }); });
   }
-  return newZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  return newZip.generateAsync({ type: 'blob', compression: 'STORE' });
 }
 
 // État de l'archive courante lu par rebuildMizHQ : seuls les fichiers autres que « mission » y servent.
@@ -14713,21 +14705,18 @@ function loadoutSig(payload) {
 
 // Les emports d'un type reçoivent leur lettre à l'ouverture du fichier (A, B, C… par nombre d'appareils
 // décroissant, puis ordre de la liste) ; elles ne changent plus jusqu'au prochain fichier ouvert.
-// Le dernier fichier enregistré par ce module : ses octets et les définitions d'emport de ce moment-là.
-// Rouvert à l'identique (réinjection par le shell, ou à la main), il reprend ses lettres au lieu de les recalculer.
+// La dernière mission écrite par ce module : son texte et les définitions d'emport de ce moment-là.
+// Relue à l'identique (mission de travail, ou fichier rouvert à la main ; le zip peut avoir été recompressé), elle reprend ses
+// lettres au lieu de les recalculer.
 // Mémoire de la page seulement : rien n'est écrit dans le stockage du navigateur.
-function rememberSaved(bytes, defs) {
+function rememberSaved(text, defs) {
   const copy = new Map();
   for (const [type, list] of defs) copy.set(type, list.map(d => ({ sig: d.sig, source: lxClone(d.source), n0: d.n0, order: d.order, letter: d.letter })));
-  UI_STATE.lastSaved = { bytes, defs: copy };
+  UI_STATE.lastSaved = { text, defs: copy };
 }
 
-function isLastSaved(buf) {
-  const ls = UI_STATE.lastSaved;
-  if (!ls || ls.bytes.length !== buf.byteLength) return false;
-  const a = new Uint8Array(buf), b = ls.bytes;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
+function isLastSaved(text) {
+  return !!UI_STATE.lastSaved && UI_STATE.lastSaved.text === text;
 }
 
 // Reprend les définitions mémorisées ; un emport du fichier qui n'est dans aucune d'elles prend la lettre libre suivante.
@@ -15436,7 +15425,6 @@ async function loadMiz(file) {
   let loadKey = 'load.unreadable';
   try {
     const arrayBuffer = await file.arrayBuffer();
-    const reopened = isLastSaved(arrayBuffer);   // le fichier que ce module vient d'enregistrer : mêmes octets
     loadKey = 'load.notMiz';
     const zip = await JSZip.loadAsync(arrayBuffer);
 
@@ -15445,6 +15433,7 @@ async function loadMiz(file) {
     if (!missionEntry) throw new Error('Fichier "mission" introuvable dans le .miz');
     loadKey = 'load.unreadable';
     const missionSrc = await missionEntry.async('string');
+    const reopened = isLastSaved(missionSrc);   // la mission que ce module vient d'écrire : même texte
 
     // Conserver les autres fichiers
     const otherFilesMap = {};
@@ -15503,9 +15492,11 @@ async function loadMiz(file) {
     const loadedMsg = tn('toast.loaded', aircraft.length).split('{file}').join(file.name);
     if (dupUnits > 0) showToast(loadedMsg + '\n' + tn('toast.duplicates', dupUnits), 'warn');
     else showToast(loadedMsg, 'success');
+    return true;
   } catch (err) {
     console.error('[Load] Erreur :', err);
     showToast(t(loadKey), 'error');
+    return false;
   } finally {
     mtbSpinnerHide();
   }
@@ -15941,10 +15932,8 @@ function renderBars() {
 
   const n = UI_STATE.edits.size;
   document.getElementById('mod-count').innerHTML = '<strong>' + n + '</strong> ' + escHtml(t('footer.count.' + (n > 1 ? 'other' : 'one')));
-  const saveBtn = document.getElementById('btn-save');
-  saveBtn.disabled = n === 0;
-  saveBtn.title = n > 0 ? tn('footer.save.titleEnabled', n) : t('footer.save.titleDisabled');
   document.getElementById('btn-revert-all').disabled = n === 0;
+  mtw.paint();
 
   const wrap = document.getElementById('toggle-modified-wrap');
   const chk = document.getElementById('toggle-modified');
@@ -16899,90 +16888,47 @@ function verifyWrite(patchedSrc, wanted) {
   return { ast, aircraft: re };
 }
 
-document.getElementById('btn-save').addEventListener('click', async () => {
-  // Une saisie refusée attend sa correction : rien n'est écrit, le premier champ marqué reprend le focus (I8).
-  const bad = document.querySelector('.mtb-field-err');
-  if (bad) { bad.focus(); return; }
-  if (!UI_STATE.model || UI_STATE.edits.size === 0) return;
-  mtbSpinner(t('spinner.patching'));
-  let downloaded = false;
-  try {
-    await new Promise(r => setTimeout(r, 0));
+// Pipeline d'écriture (le bloc « mission de travail » tient le sablier, le commit et le tout ou rien) : rend {blob, apply} ;
+// blob = le .miz écrit, apply = l'outil prend le nouveau modèle et se redessine.
+async function prepareWrite() {
+  const srcText = UI_STATE.model.source._text;
+  const { patches, wanted } = collectPatches(srcText);
 
-    const srcText = UI_STATE.model.source._text;
-    const { patches, wanted } = collectPatches(srcText);
+  const patchedSrc = applyPatches(srcText, patches);
+  retokenizeSafety(patchedSrc); // throw si KO
 
-    const patchedSrc = applyPatches(srcText, patches);
-    retokenizeSafety(patchedSrc); // throw si KO
+  mtbSpinner(t('spinner.verifying'));
+  await new Promise(r => setTimeout(r, 0));
+  const verdict = verifyWrite(patchedSrc, wanted);
+  if (verdict.error) throw new Error('Vérification échouée : ' + verdict.error);
 
-    mtbSpinner(t('spinner.verifying'));
-    await new Promise(r => setTimeout(r, 0));
-    let verdict;
-    try { verdict = verifyWrite(patchedSrc, wanted); }
-    catch (err) { verdict = { error: err.message }; }
-    if (verdict.error) {
-      console.error('[Save] Vérification échouée :', verdict.error);
-      showToast(t('toast.saveError'), 'error');
-      return;
-    }
+  mtbSpinner(t('spinner.rebuilding'));
+  await new Promise(r => setTimeout(r, 0));
+  const blob = await rebuildMizHQ(patchedSrc);
 
-    mtbSpinner(t('spinner.rebuilding'));
-    await new Promise(r => setTimeout(r, 0));
-    const blob = await rebuildMizHQ(patchedSrc);
+  const otherFilesMap = _HQ_MIZ_CONTEXT.otherFilesMap;
+  const extracted = DCS_EXTRACTOR.extract(verdict.ast, patchedSrc, UI_STATE.model.source.miz.filename, otherFilesMap, patchedSrc.split('\n'));
+  const model = { source: extracted.source, aircraft: verdict.aircraft, coalitions: lxCoalitions(verdict.ast), entryNames: lxEntryNames(verdict.ast), campTables: lxCampTables(verdict.ast), campIndex: lxBuildCampIndex(verdict.ast, LX_AIR_CATS, lxAirBaseOf(verdict.ast, lxWarehousesText(otherFilesMap))) };
 
-    // Nom de fichier sortant
-    const outName = mtbOutName(UI_STATE.model.source.miz.filename, 'MT', '.miz');
-
-    const dl = new Blob([blob], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(dl);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = outName;
-    document.body.appendChild(a);
-    a.click();
-    downloaded = true;
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-    // Greffe MT_onModuleSave (inerte en standalone)
-    if (window.parent !== window && window.parent.MT_onModuleSave) {
-      window.parent.MT_onModuleSave(blob, outName);
-    }
-
-    // Le texte écrit devient la base : plus rien n'est « non sauvegardé »
-    const nMod = UI_STATE.edits.size;
-    let savedBytes;
-    try { savedBytes = new Uint8Array(await blob.arrayBuffer()); }
-    catch (errCheck) {
-      // Le fichier est déjà téléchargé : on ne dit pas « rien n'a été téléchargé », les modifications restent en attente
-      console.error('[Save] Relecture après téléchargement :', errCheck);
-      showToast(t('toast.saveCheckError'), 'error');
-      return;
-    }
-    const otherFilesMap = _HQ_MIZ_CONTEXT.otherFilesMap;
-    let extracted;
-    try {
-      extracted = DCS_EXTRACTOR.extract(verdict.ast, patchedSrc, UI_STATE.model.source.miz.filename, otherFilesMap, patchedSrc.split('\n'));
-    } catch (err2) {
-      // Le fichier est déjà téléchargé : aucune modification ne reste en attente, on repart d'un fichier neuf
-      console.error('[Save] Relecture après téléchargement :', err2);
-      returnToDropZone();
-      showToast(t('toast.savedReopen'), 'warn');
-      return;
-    }
+  return { blob, apply: () => {
     UI_STATE.edits = new Map();
-    rememberSaved(savedBytes, UI_STATE.loadoutDefs);
-    setModel({ source: extracted.source, aircraft: verdict.aircraft, coalitions: lxCoalitions(verdict.ast), entryNames: lxEntryNames(verdict.ast), campTables: lxCampTables(verdict.ast), campIndex: lxBuildCampIndex(verdict.ast, LX_AIR_CATS, lxAirBaseOf(verdict.ast, lxWarehousesText(otherFilesMap))) });
+    rememberSaved(patchedSrc, UI_STATE.loadoutDefs);
+    setModel(model);
     renderAll();
+  } };
+}
 
-    showToast(tn('toast.saved', nMod).split('{file}').join(outName), 'success');
-  } catch (err) {
-    console.error('[Save] Erreur :', err);
-    showToast(t(downloaded ? 'toast.saveCheckError' : 'toast.saveError'), 'error');
-  } finally {
-    mtbSpinnerHide();
+// Les champs des Réglages refusés reviennent à l'état « non touché » : la valeur des appareils cochés, sans marque
+function dropRefused() {
+  for (const key of SET_KEYS) {
+    const el = document.getElementById('set-' + key);
+    if (el.classList.contains('mtb-field-err')) { SET_TOUCH.delete(key); mtbFieldClear(el); }
   }
-});
+  const type = panelType();
+  if (type !== null) { fillSettings(type); renderActionBar(type); }
+}
+
+document.getElementById('btn-save').addEventListener('click', () => mtw.save());
 
 // ═══════════════════════════════════════════════════════════════
 // CHARGEMENT FICHIER
@@ -16992,7 +16938,7 @@ function handleFile(file) {
     showToast(t('toast.pickFile'), 'warn');
     return;
   }
-  loadMiz(file);
+  mtw.userLoad(file);
 }
 
 document.getElementById('btn-browse').addEventListener('click', () => {
@@ -17018,17 +16964,16 @@ function returnToDropZone() {
   hdr.classList.add('empty');
   document.getElementById('file-input').value = '';
 }
-document.getElementById('btn-load-new').addEventListener('click', async () => {
-  if (UI_STATE.edits.size > 0) {
-    const proceed = await mtbConfirm({
-      title:  t('confirm.pendingLost.title'),
-      text:   t('confirm.pendingLost'),
-      ok:     t('confirm.pendingLost.ok'),
-      cancel: t('confirm.pendingLost.cancel')
-    });
-    if (!proceed) return;
-  }
-  returnToDropZone();
+document.getElementById('btn-load-new').addEventListener('click', () => mtw.loadAnother());
+
+mtw.tool({
+  id: 'le',
+  load: loadMiz,
+  close: returnToDropZone,
+  keys: () => Array.from(UI_STATE.edits.keys(), String),
+  dropRefused: dropRefused,
+  prepare: prepareWrite,
+  refresh: renderBars
 });
 
 // Drag & drop

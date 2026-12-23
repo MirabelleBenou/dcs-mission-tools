@@ -1100,11 +1100,7 @@ const I18N = {
     'count.modification':      'modification',
     'count.modifications':     'modifications',
     'preset.keepCustom':       '(nuages réglés à la main — aucun préréglage)',
-    'toast.saved.one':         '{file} sauvegardé — {n} modification',
-    'toast.saved.other':       '{file} sauvegardé — {n} modifications',
     'toast.loaded':            'Météo chargée depuis {file}',
-    'toast.saveError':         'La sauvegarde a échoué : rien n\'a été téléchargé, vos modifications sont gardées.',
-    'toast.saveCheckError':    'Le fichier téléchargé n\'a pas pu être vérifié : ne l\'utilisez pas. Vos modifications sont gardées.',
     'toast.fileUnrecognized':  'Fichier non reconnu — glissez un fichier .miz',
     'toast.pickFile':          'Veuillez choisir un fichier .miz',
     'range.dir':               'Direction : un nombre entier de 0 à 359.',
@@ -1115,11 +1111,16 @@ const I18N = {
     'load.notMiz':             'Ce fichier n\'est pas une mission DCS lisible (.miz). Choisissez un fichier enregistré par l\'éditeur de mission.',
     'load.unreadable':         'La mission de ce fichier n\'a pas pu être lue. Réenregistrez-la dans l\'éditeur de mission de DCS, puis réessayez.',
     'spinner.loading':         'Chargement\u2026',
+    'footer.save.titleDisabled': 'Aucune modification à sauvegarder',
+    'footer.save.titleEnabled.one':   'Sauvegarder {n} modification',
+    'footer.save.titleEnabled.other': 'Sauvegarder {n} modifications',
+    'toast.writeError':        'L\'écriture a échoué : la mission n\'a pas changé, vos modifications restent dans l\'outil.',
+    'spinner.patching':        'Écriture des modifications…',
     'confirm.pendingLost':     'Les modifications en attente seront perdues.',
     'confirm.pendingLost.title':  'Charger un autre .miz ?',
     'confirm.pendingLost.ok':     'Charger',
     'confirm.pendingLost.cancel': 'Garder',
-    'confirm.revertAll':       'Les modifications non sauvegardées seront perdues.',
+    'confirm.revertAll':       'Les modifications en cours dans cet outil seront perdues.',
     'confirm.revertAll.title': 'Tout annuler ?',
     'confirm.revertAll.ok':    'Tout annuler',
     'confirm.revertAll.cancel':'Garder',
@@ -1188,11 +1189,7 @@ const I18N = {
     'count.modification':      'change',
     'count.modifications':     'changes',
     'preset.keepCustom':       '(clouds set by hand — no preset)',
-    'toast.saved.one':         '{file} saved — {n} change',
-    'toast.saved.other':       '{file} saved — {n} changes',
     'toast.loaded':            'Weather loaded from {file}',
-    'toast.saveError':         'Saving failed: nothing was downloaded, your changes are kept.',
-    'toast.saveCheckError':    'The downloaded file could not be checked: do not use it. Your changes are kept.',
     'toast.fileUnrecognized':  'File not recognized — drop a .miz file',
     'toast.pickFile':          'Please choose a .miz file',
     'range.dir':               'Direction: a whole number from 0 to 359.',
@@ -1203,11 +1200,16 @@ const I18N = {
     'load.notMiz':             'This file is not a readable DCS mission (.miz). Pick a file saved by the Mission Editor.',
     'load.unreadable':         'The mission in this file could not be read. Save it again in the DCS Mission Editor, then try again.',
     'spinner.loading':         'Loading\u2026',
+    'footer.save.titleDisabled': 'No changes to save',
+    'footer.save.titleEnabled.one':   'Save {n} change',
+    'footer.save.titleEnabled.other': 'Save {n} changes',
+    'toast.writeError':        'Writing failed: the mission has not changed, your changes stay in the tool.',
+    'spinner.patching':        'Writing changes…',
     'confirm.pendingLost':     'Pending changes will be lost.',
     'confirm.pendingLost.title':  'Load another .miz?',
     'confirm.pendingLost.ok':     'Load',
     'confirm.pendingLost.cancel': 'Keep',
-    'confirm.revertAll':       'Unsaved changes will be lost.',
+    'confirm.revertAll':       'The changes in progress in this tool will be lost.',
     'confirm.revertAll.title': 'Undo all changes?',
     'confirm.revertAll.ok':    'Undo all',
     'confirm.revertAll.cancel':'Keep',
@@ -2060,8 +2062,8 @@ function updateModCount() {
   const countEl = document.getElementById('mod-count');
   const word = n > 1 ? t('count.modifications') : t('count.modification');
   countEl.innerHTML = `<strong>${n}</strong> ${word}`;
-  document.getElementById('btn-save').disabled = (n === 0);
   document.getElementById('btn-revert-all').disabled = (n === 0);
+  mtw.paint();
 }
 
 // Marque un input comme modifié ou non
@@ -2423,6 +2425,8 @@ async function loadMizFile(file) {
 
     // Rendu UI
     mtbFieldClearAll();
+    clearEditMarks();
+    UI_STATE.edits = {};
     renderUI();
     enableEdits();
     bindEdits();
@@ -2433,9 +2437,11 @@ async function loadMizFile(file) {
     document.getElementById('modifications-bar').classList.remove('hidden');
 
     showToast(t('toast.loaded').split('{file}').join(file.name), 'success');
+    return true;
   } catch (err) {
     console.error('[Load] Erreur :', err);
     showToast(t(loadKey), 'error');
+    return false;
   } finally {
     mtbSpinnerHide();
   }
@@ -2481,40 +2487,31 @@ document.getElementById('btn-revert-all').addEventListener('click', async functi
   renderUI();
   enableEdits();
   bindEdits();
-  // renderUI() ne retire ni la teinte « modifié » ni les ↺ : plus aucune marque de modification à l'écran (le préréglage compris).
-  if (Object.keys(UI_STATE.edits).length === 0) {
-    WX_FIELD_IDS.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.classList.remove('modified');
-    });
-    WX_ROLLBACK_IDS.forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.classList.remove('visible');
-    });
-    const trig = document.getElementById('preset-trigger');
-    if (trig) trig.classList.remove('modified');
-  }
+  if (Object.keys(UI_STATE.edits).length === 0) clearEditMarks();
   const baseEl = document.getElementById('f-base');
   baseEl.classList.remove('out-of-range');
   baseEl.title = '';
   updateModCount();
 });
-document.getElementById('btn-load-new').addEventListener('click', async function() {
-  if (Object.keys(UI_STATE.edits).length > 0) {
-    const proceed = await mtbConfirm({
-      title:  t('confirm.pendingLost.title'),
-      text:   t('confirm.pendingLost'),
-      ok:     t('confirm.pendingLost.ok'),
-      cancel: t('confirm.pendingLost.cancel')
-    });
-    if (!proceed) return;
-  }
-  resetToDropZone();
-});
+
+// renderUI() ne retire ni la teinte « modifié » ni les ↺ : plus aucune marque de modification à l'écran (le préréglage compris).
+function clearEditMarks() {
+  WX_FIELD_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('modified');
+  });
+  WX_ROLLBACK_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('visible');
+  });
+  const trig = document.getElementById('preset-trigger');
+  if (trig) trig.classList.remove('modified');
+}
+document.getElementById('btn-load-new').addEventListener('click', function() { mtw.loadAnother(); });
 
 function handleFile(file) {
   if (!file || !file.name.toLowerCase().endsWith('.miz')) { showToast(t('toast.pickFile'), 'warn'); return; }
-  loadMizFile(file);
+  mtw.userLoad(file);
 }
 
 fileInput.addEventListener('change', function() {
@@ -2662,72 +2659,29 @@ function collectWeatherPatches(srcText, weather, edits) {
 // ═══════════════════════════════════════════════════════════════
 // SAUVEGARDE
 // ═══════════════════════════════════════════════════════════════
-function generateSaveFilename(original) {
-  return mtbOutName(original, 'MT', '.miz');
-}
+// Pipeline d'écriture (le bloc « mission de travail » tient le sablier, le commit et le tout ou rien) : rend {blob, apply} ;
+// blob = le .miz écrit, apply = l'outil prend le nouveau modèle et se redessine.
+async function prepareWrite() {
+  const { weather, _text, _otherFilesData, _mizFilename } = UI_STATE.model;
 
-function triggerDownload(blob, filename) {
-  const dl  = new Blob([blob], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(dl);
-  const a   = document.createElement('a');
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+  // 1. Collecter les patches
+  const patches = collectWeatherPatches(_text, weather, UI_STATE.edits);
 
-async function handleSave() {
-  const btnSave = document.getElementById('btn-save');
-  if (btnSave.disabled) return;
-  btnSave.disabled = true;
-  let downloaded = false;
+  // 2. Appliquer
+  const patchedSrc = applyPatches(_text, patches);
 
-  try {
-    const { weather, _text, _otherFilesData, _mizFilename } = UI_STATE.model;
-    const edits = UI_STATE.edits;
-    const nSaved = Object.keys(edits).length;   // le compteur au moment de « Sauvegarder »
+  // 3. Sécurité retokenize
+  retokenizeSafety(patchedSrc);
 
-    // 1. Collecter les patches
-    const patches = collectWeatherPatches(_text, weather, edits);
+  // 4. Reconstruire le zip
+  const blob = await mtw.zip(patchedSrc, _otherFilesData);
 
-    // 2. Appliquer
-    const patchedSrc = applyPatches(_text, patches);
+  // 5. Ré-extraction depuis le source patché (pattern CPE Phase 1D)
+  const { tokens: newTk } = DCS_TOKENIZER.tokenize(patchedSrc);
+  const newAst = DCS_PARSER.parse(newTk);
+  const newWeather = WX_EXTRACTOR.extract(newAst, patchedSrc);
 
-    // 3. Sécurité retokenize
-    retokenizeSafety(patchedSrc);
-
-    // 4. Reconstruire le zip
-    const newZip = new JSZip();
-    newZip.file('mission', patchedSrc);
-    for (const [name, data] of Object.entries(_otherFilesData)) {
-      newZip.file(name, data);
-    }
-    const blob = await newZip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
-
-    // 5. Déclencher le téléchargement
-    const filename = generateSaveFilename(_mizFilename);
-    triggerDownload(blob, filename);
-    downloaded = true;
-
-    // Greffe MT_onModuleSave (inerte en standalone)
-    if (window.parent !== window && window.parent.MT_onModuleSave) {
-      window.parent.MT_onModuleSave(blob, filename);
-    }
-
-    // 6. Persistance post-save : ré-extraction depuis le source patché (pattern CPE Phase 1D).
-    // Le fichier est déjà téléchargé : un échec ici ne dit pas « rien n'a été téléchargé » (toast.saveCheckError),
-    // et les modifications restent en attente.
-    let newAst, newWeather;
-    try {
-      const { tokens: newTk } = DCS_TOKENIZER.tokenize(patchedSrc);
-      newAst = DCS_PARSER.parse(newTk);
-      newWeather = WX_EXTRACTOR.extract(newAst, patchedSrc);
-    } catch (errCheck) {
-      console.error('[Save] Relecture après téléchargement :', errCheck);
-      showToast(t('toast.saveCheckError'), 'error');
-      btnSave.disabled = false;
-      return;
-    }
-
+  return { blob, apply: () => {
     UI_STATE.model = {
       weather:         newWeather,
       _ast:            newAst,
@@ -2737,27 +2691,47 @@ async function handleSave() {
     };
     UI_STATE.edits = {};
 
-    // 7. Re-rendu UI + re-bind
+    // 6. Re-rendu UI + re-bind
     mtbFieldClearAll();
+    clearEditMarks();
     renderUI();
     enableEdits();
     bindEdits();
     updateModCount();
-
-    showToast(tn('toast.saved', nSaved).split('{file}').join(filename), 'success');
-
-  } catch (err) {
-    console.error('[Save] Erreur :', err);
-    showToast(t(downloaded ? 'toast.saveCheckError' : 'toast.saveError'), 'error');
-    btnSave.disabled = false;
-  }
+  } };
 }
 
-document.getElementById('btn-save').addEventListener('click', function () {
-  // Une saisie refusée attend sa correction : rien n'est écrit, le premier champ marqué reprend le focus (I8).
-  const bad = document.querySelector('.mtb-field-err');
-  if (bad) { bad.focus(); return; }
-  handleSave();
+// Les champs refusés reprennent leur dernière valeur valable (la valeur modifiée, sinon celle du fichier), sans marque
+function dropRefused() {
+  const keys = { 'f-date': 'date', 'f-time': 'startTime', 'f-base': 'base',
+    'f-wind-ground-dir': 'windGroundDir', 'f-wind-ground-speed': 'windGroundSpeed',
+    'f-wind-2000-dir': 'wind2000Dir', 'f-wind-2000-speed': 'wind2000Speed',
+    'f-wind-8000-dir': 'wind8000Dir', 'f-wind-8000-speed': 'wind8000Speed' };
+  document.querySelectorAll('.mtb-field-err').forEach(el => {
+    const key = keys[el.id];
+    if (!key) return;
+    const v = key in UI_STATE.edits ? UI_STATE.edits[key] : originalOf(key);
+    el.value = v == null || (typeof v === 'number' && isNaN(v)) ? '' : String(v);
+    mtbFieldClear(el);
+    if (el.id.endsWith('-speed')) {
+      const n = parseFloat(el.value);
+      document.getElementById(el.id.replace('-speed', '-kt')).textContent = isNaN(n) ? '—' : ktText(n) + ' kt';
+    }
+    if (el.id === 'f-base') validateBase(el);
+  });
+  updateModCount();
+}
+
+document.getElementById('btn-save').addEventListener('click', function () { mtw.save(); });
+
+mtw.tool({
+  id: 'wx',
+  load: loadMizFile,
+  close: resetToDropZone,
+  keys: () => Object.keys(UI_STATE.edits),
+  dropRefused: dropRefused,
+  prepare: prepareWrite,
+  refresh: updateModCount
 });
 
 document.getElementById('btn-lang').addEventListener('click', () => {

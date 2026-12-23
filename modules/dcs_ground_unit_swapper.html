@@ -1303,10 +1303,6 @@ const I18N = {
     'toast.unitsLoaded.other': '{n} unit\u00e9s charg\u00e9es depuis {file}',
     'toast.bulkApplied.one':   '{n} unité modifiée en une fois',
     'toast.bulkApplied.other': '{n} unités modifiées en une fois',
-    'toast.saved.one':      '{file} sauvegard\u00e9 \u2014 {n} modification',
-    'toast.saved.other':    '{file} sauvegard\u00e9 \u2014 {n} modifications',
-    'toast.saveError':      'La sauvegarde a échoué : rien n\'a été téléchargé, vos modifications sont gardées.',
-    'toast.saveCheckError': 'Le fichier téléchargé n\'a pas pu être vérifié : ne l\'utilisez pas. Vos modifications sont gardées.',
     'toast.pickFile':       'Veuillez choisir un fichier .miz',
     'load.notMiz':          'Ce fichier n\'est pas une mission DCS lisible (.miz). Choisissez un fichier enregistré par l\'éditeur de mission.',
     'load.unreadable':      'La mission de ce fichier n\'a pas pu être lue. Réenregistrez-la dans l\'éditeur de mission de DCS, puis réessayez.',
@@ -1319,11 +1315,12 @@ const I18N = {
     'toast.importOk.other': 'Import : {a} modifications appliqu\u00e9es',
     'toast.importIgnored.one':   ', {i} ignor\u00e9e',
     'toast.importIgnored.other': ', {i} ignor\u00e9es',
+    'toast.writeError':        'L\'écriture a échoué : la mission n\'a pas changé, vos modifications restent dans l\'outil.',
     'confirm.pendingLost':  'Les modifications en attente seront perdues.',
     'confirm.pendingLost.title':  'Charger un autre .miz ?',
     'confirm.pendingLost.ok':     'Charger',
     'confirm.pendingLost.cancel': 'Garder',
-    'confirm.revertAll':           'Les modifications non sauvegardées seront perdues.',
+    'confirm.revertAll':           'Les modifications en cours dans cet outil seront perdues.',
     'confirm.revertAll.title':     'Tout annuler ?',
     'confirm.revertAll.ok':        'Tout annuler',
     'confirm.revertAll.cancel':    'Garder',
@@ -1453,10 +1450,6 @@ const I18N = {
     'toast.unitsLoaded.other': '{n} units loaded from {file}',
     'toast.bulkApplied.one':   '{n} unit changed in one go',
     'toast.bulkApplied.other': '{n} units changed in one go',
-    'toast.saved.one':      '{file} saved \u2014 {n} change',
-    'toast.saved.other':    '{file} saved \u2014 {n} changes',
-    'toast.saveError':      'Saving failed: nothing was downloaded, your changes are kept.',
-    'toast.saveCheckError': 'The downloaded file could not be checked: do not use it. Your changes are kept.',
     'toast.pickFile':       'Please choose a .miz file',
     'load.notMiz':          'This file is not a readable DCS mission (.miz). Pick a file saved by the Mission Editor.',
     'load.unreadable':      'The mission in this file could not be read. Save it again in the DCS Mission Editor, then try again.',
@@ -1469,11 +1462,12 @@ const I18N = {
     'toast.importOk.other': 'Import: {a} changes applied',
     'toast.importIgnored.one':   ', {i} ignored',
     'toast.importIgnored.other': ', {i} ignored',
+    'toast.writeError':        'Writing failed: the mission has not changed, your changes stay in the tool.',
     'confirm.pendingLost':  'Pending changes will be lost.',
     'confirm.pendingLost.title':  'Load another .miz?',
     'confirm.pendingLost.ok':     'Load',
     'confirm.pendingLost.cancel': 'Keep',
-    'confirm.revertAll':           'Unsaved changes will be lost.',
+    'confirm.revertAll':           'The changes in progress in this tool will be lost.',
     'confirm.revertAll.title':     'Undo all changes?',
     'confirm.revertAll.ok':        'Undo all',
     'confirm.revertAll.cancel':    'Keep',
@@ -4634,9 +4628,11 @@ async function loadMiz(file) {
     hdrMiz.classList.remove('empty');
 
     showToast(tn('toast.unitsLoaded', model.units.length).split('{file}').join(file.name), 'success');
+    return true;
   } catch (err) {
     console.error('[Load] Erreur :', err);
     showToast(t(loadKey), 'error');
+    return false;
   } finally {
     mtbSpinnerHide();
   }
@@ -5217,14 +5213,11 @@ function updateEditsCount() {
       applyFiltersAndRender();
     }
   }
+  mtw.paint();
 }
 function updateSaveBtn() {
-  const hasEdits = UI_STATE.edits.size > 0;
-  document.getElementById('btn-save').disabled = !hasEdits;
-  document.getElementById('btn-save').title = hasEdits
-    ? tn('footer.save.titleEnabled', UI_STATE.edits.size)
-    : t('footer.save.titleDisabled');
-  document.getElementById('btn-export-json').disabled = !hasEdits;
+  document.getElementById('btn-export-json').disabled = UI_STATE.edits.size === 0;
+  mtw.paint();
 }
 // Le champ « Pays » de la barre et sa note, d'après les unités cochées et le « Remplacer … par … » de la barre : désactivé sans unité cochée
 // ou si elles sont de camps différents (camp en vigueur) ; sinon la liste groupée par camp, le choix gardé s'il reste permis.
@@ -5444,85 +5437,48 @@ document.getElementById('btn-bulk-apply').addEventListener('click', () => {
 // ═══════════════════════════════════════════════════════════════
 // SAUVEGARDE
 // ═══════════════════════════════════════════════════════════════
-document.getElementById('btn-save').addEventListener('click', async () => {
-  if (!UI_STATE.model || UI_STATE.edits.size === 0) return;
-  mtbSpinner(t('spinner.patching'));
-  let downloaded = false;
-  try {
-    await new Promise(r => setTimeout(r, 0));
+// Pipeline d'écriture (le bloc « mission de travail » tient le sablier, le commit et le tout ou rien) : rend {blob, apply} ;
+// blob = le .miz écrit, apply = l'outil prend le nouveau modèle et se redessine.
+async function prepareWrite() {
+  const srcText = UI_STATE.model.source._text;
+  const patches = collectSwapPatches(UI_STATE.edits, UI_STATE.unitsById);
 
-    const srcText = UI_STATE.model.source._text;
-    const patches = collectSwapPatches(UI_STATE.edits, UI_STATE.unitsById);
+  // Les groupes dont le pays change : le bloc commun réécrit leurs tables sur la même liste (il emporte les patches de type et de skill
+  // tombés dans le corps d'un groupe déplacé) ; sans pays changé, la liste est celle de toujours.
+  const wanted = { country: new Map(), camps: new Map(), entries: [], lists: [] };
+  const moves = gusCollectMoves();
+  if (moves.length) {
+    lxCountryPatches(srcText, moves, patches, wanted, gusCountryOpts());
+    lxCheckPatches(patches);
+    patches.sort((a, b) => b.pos.start.offset - a.pos.start.offset);
+  }
 
-    // Les groupes dont le pays change : le bloc commun réécrit leurs tables sur la même liste (il emporte les patches de type et de skill
-    // tombés dans le corps d'un groupe déplacé) ; sans pays changé, la liste est celle de toujours.
-    const wanted = { country: new Map(), camps: new Map(), entries: [], lists: [] };
-    const moves = gusCollectMoves();
-    if (moves.length) {
-      lxCountryPatches(srcText, moves, patches, wanted, gusCountryOpts());
-      lxCheckPatches(patches);
-      patches.sort((a, b) => b.pos.start.offset - a.pos.start.offset);
-    }
+  const patchedSrc = applyPatches(srcText, patches);
+  retokenizeSafety(patchedSrc); // throw si KO
+  const bad = gusVerifyWrite(patchedSrc, wanted);
+  if (bad) throw new Error('Vérification : ' + bad);
 
-    const patchedSrc = applyPatches(srcText, patches);
-    retokenizeSafety(patchedSrc); // throw si KO
-    const bad = gusVerifyWrite(patchedSrc, wanted);
-    if (bad) throw new Error('Vérification : ' + bad);
+  mtbSpinner(t('spinner.rebuilding'));
+  await new Promise(r => setTimeout(r, 0));
 
-    mtbSpinner(t('spinner.rebuilding'));
-    await new Promise(r => setTimeout(r, 0));
+  const otherFiles = UI_STATE.model.source._otherFilesData;
+  const blob = await mtw.zip(patchedSrc, otherFiles);
 
-    const newZip = new JSZip();
-    newZip.file('mission', patchedSrc);
-    const otherFiles = UI_STATE.model.source._otherFilesData;
-    if (otherFiles) {
-      for (const [name, data] of Object.entries(otherFiles)) {
-        newZip.file(name, data);
-      }
-    }
+  // Le texte écrit devient la base, comme au Comm Plan Editor, au Weather Editor et au Loadout Editor
+  const { tokens: newTk } = DCS_TOKENIZER.tokenize(patchedSrc);
+  const newAst = DCS_PARSER.parse(newTk);
+  const newModel = extractGroundUnits(newAst, patchedSrc, UI_STATE.model.source.mizFilename, otherFiles);
 
-    const blob = await newZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-
-    // Nom de fichier sortant
-    const outName = mtbOutName(UI_STATE.model.source.mizFilename, 'MT', '.miz');
-
-    const dl = new Blob([blob], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(dl);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = outName;
-    document.body.appendChild(a);
-    a.click();
-    downloaded = true;
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-    // Greffe MT_onModuleSave (inerte en standalone)
-    if (window.parent !== window && window.parent.MT_onModuleSave) {
-      window.parent.MT_onModuleSave(blob, outName);
-    }
-
-    // Le texte écrit devient la base, comme au Comm Plan Editor, au Weather Editor et au Loadout Editor. Le fichier est déjà
-    // téléchargé : un échec de la relecture dit toast.saveCheckError (catch ci-dessous), et les modifications restent en attente.
-    const savedCount = UI_STATE.edits.size;
-    const { tokens: newTk } = DCS_TOKENIZER.tokenize(patchedSrc);
-    const newAst = DCS_PARSER.parse(newTk);
-    const newModel = extractGroundUnits(newAst, patchedSrc, UI_STATE.model.source.mizFilename, otherFiles);
+  return { blob, apply: () => {
     gusSetModel(newModel, newAst);
     UI_STATE.edits      = new Map();
     UI_STATE.selected   = new Set();
     UI_STATE.lastChkIdx = null;
     renderAll();
     updateHeaderChk();
-
-    showToast(tn('toast.saved', savedCount).split('{file}').join(outName), 'success');
-  } catch (err) {
-    console.error('[Save] Erreur :', err);
-    showToast(t(downloaded ? 'toast.saveCheckError' : 'toast.saveError'), 'error');
-  } finally {
-    mtbSpinnerHide();
-  }
-});
+  } };
+}
+document.getElementById('btn-save').addEventListener('click', () => mtw.save());
 
 // ═══════════════════════════════════════════════════════════════
 // CHARGEMENT FICHIER
@@ -5532,7 +5488,7 @@ function handleFile(file) {
     showToast(t('toast.pickFile'), 'warn');
     return;
   }
-  loadMiz(file);
+  mtw.userLoad(file);
 }
 
 document.getElementById('btn-browse').addEventListener('click', () => {
@@ -5559,16 +5515,10 @@ document.getElementById('btn-revert-all').addEventListener('click', async () => 
   updateBulkBtn();
   applyFiltersAndRender();
 });
-document.getElementById('btn-load-new').addEventListener('click', async () => {
-  if (UI_STATE.edits.size > 0) {
-    const proceed = await mtbConfirm({
-      title:  t('confirm.pendingLost.title'),
-      text:   t('confirm.pendingLost'),
-      ok:     t('confirm.pendingLost.ok'),
-      cancel: t('confirm.pendingLost.cancel')
-    });
-    if (!proceed) return;
-  }
+document.getElementById('btn-load-new').addEventListener('click', () => mtw.loadAnother());
+
+// Retour à la zone de dépôt, sans question
+function returnToDropZone() {
   UI_STATE.model = null;
   UI_STATE.edits = new Map(); UI_STATE.selected = new Set();
   // Détruire les comboboxes pour réinitialisation au prochain chargement
@@ -5582,6 +5532,16 @@ document.getElementById('btn-load-new').addEventListener('click', async () => {
   hdr.textContent = t('header.noFile');
   hdr.classList.add('empty');
   document.getElementById('file-input').value = '';
+}
+
+mtw.tool({
+  id: 'gu',
+  load: loadMiz,
+  close: returnToDropZone,
+  keys: () => Array.from(UI_STATE.edits.keys(), String),
+  dropRefused: () => {},   // aucune saisie refusable dans cet outil
+  prepare: prepareWrite,
+  refresh: () => { updateEditsCount(); updateSaveBtn(); }
 });
 
 // Drag & drop
