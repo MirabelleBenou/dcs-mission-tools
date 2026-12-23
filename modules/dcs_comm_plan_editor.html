@@ -639,7 +639,6 @@
     .modal-box h2 { font-size: var(--fs-base); color: #ef9a9a; margin-bottom: 14px; }
     .modal-box p { font-size: var(--fs-md); color: var(--text-dim); line-height: 1.6; margin-bottom: 10px; }
     .modal-box .modal-footer { display: flex; justify-content: flex-end; margin-top: 20px; }
-    #btn-save.saving { opacity: 0.7; cursor: wait; }
 
     /* ── Utilitaires ─────────────────────────────────────────────────────── */
     .hidden { display: none !important; }
@@ -971,6 +970,151 @@ SOFTWARE. */
 /* ===== FIN DES ICÔNES ===== */
 </script>
 <script>
+/* ===== MISSION DE TRAVAIL ===== */
+/* Écrire les modifications dans la mission de travail du shell, et demander son téléchargement. */
+(function () {
+  if (window.mtw) return;
+  const CSS = '@media (max-width: 719px) { .mtw-note { display: none; } }';
+  let cfg = null;
+  let writing = null;     // l'écriture en cours (une seule à la fois)
+  let saving = false;     // le geste « Sauvegarder » en cours
+  let confirmed = false;  // la perte est déjà acceptée par « Charger un autre .miz »
+  const sh = () => window.parent.MT_SHELL;
+  const total = () => sh().state(cfg.id).total;
+
+  function zip(mission, others) {
+    const z = new JSZip();
+    z.file('mission', mission);
+    Object.entries(others || {}).forEach(([name, data]) => z.file(name, data, { createFolders: false }));
+    return z.generateAsync({ type: 'blob', compression: 'STORE' });
+  }
+
+  function paint() {
+    if (!cfg) return;
+    const st = sh().state(cfg.id);
+    const count = document.getElementById('mod-count');
+    const old = count.querySelector('.mtw-note');
+    if (old) old.remove();
+    if (st.note) {
+      const note = document.createElement('span');
+      note.className = 'mtw-note';
+      note.textContent = ' · ' + st.note;
+      count.appendChild(note);
+    }
+    const btn = document.getElementById('btn-save');
+    btn.disabled = saving || st.total === 0;
+    btn.title = st.total ? tn('footer.save.titleEnabled', st.total) : t('footer.save.titleDisabled');
+  }
+
+  function refresh() { if (window.UI_STATE.model) cfg.refresh(); }
+
+  function blur() { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
+
+  function write() {
+    if (writing) return writing;
+    blur();   // une saisie pas encore validée l'est avant de lire les modifications
+    const keys = cfg.keys();
+    if (!keys.length) return Promise.resolve(true);
+    mtbSpinner(t('spinner.patching'));
+    writing = (async () => {
+      try {
+        await new Promise(r => setTimeout(r, 0));   // le sablier s'affiche avant le calcul
+        const step = await cfg.prepare();
+        if (step.blob && !(await sh().commit(cfg.id, step.blob, keys))) throw new Error('la mission de travail a refusé l\'écriture');
+        step.apply();
+        return true;
+      } catch (e) {
+        console.error('[M·T] Écriture :', e);
+        mtbToast(t('toast.writeError'), 'error');
+        return false;
+      } finally {
+        writing = null;
+        mtbSpinnerHide();
+        refresh();
+      }
+    })();
+    return writing;
+  }
+
+  async function save() {
+    if (saving) return;
+    // Une saisie refusée attend sa correction : rien n'est écrit, le premier champ marqué reprend le focus (I8).
+    const bad = document.querySelector('.mtb-field-err');
+    if (bad) { bad.focus(); return; }
+    saving = true;
+    try {
+      if (cfg.keys().length) {
+        if (!(await write())) return;
+        if (!total()) { if (cfg.noChange) mtbToast(t(cfg.noChange), 'info'); return; }
+      }
+      const res = await sh().download();
+      if (res.message) mtbToast(res.message, res.ok ? 'success' : 'error');
+    } finally {
+      saving = false;
+      refresh();
+    }
+  }
+
+  function askLost() {
+    return mtbConfirm({
+      title:  t('confirm.pendingLost.title'),
+      text:   t('confirm.pendingLost'),
+      ok:     t('confirm.pendingLost.ok'),
+      cancel: t('confirm.pendingLost.cancel')
+    });
+  }
+
+  async function userLoad(file) {
+    if (!confirmed && total() > 0 && !(await askLost())) return;
+    if (!(await cfg.load(file))) return;
+    confirmed = false;
+    await sh().adopt(cfg.id, file.name, new Uint8Array(await file.arrayBuffer()));
+    refresh();
+  }
+
+  async function loadAnother() {
+    if (total() > 0) {
+      if (!(await askLost())) return;
+      confirmed = true;
+    }
+    cfg.close();
+  }
+
+  function tool(options) {
+    cfg = options;
+    const st = document.createElement('style');
+    st.textContent = CSS;
+    document.head.appendChild(st);
+    window.MT_TOOL = {
+      async open(file) {
+        confirmed = false;
+        const ok = await cfg.load(file);
+        if (!ok) cfg.close();   // jamais un modèle d'une autre mission à l'écran
+        refresh();
+        return ok;
+      },
+      close() { confirmed = false; cfg.close(); },
+      keys: () => cfg.keys(),
+      refused: () => Array.from(document.querySelectorAll('.mtb-field-err'), el => {
+        const msg = document.getElementById(el.getAttribute('data-mtb-msg'));
+        return msg ? msg.lastChild.textContent : '';
+      }),
+      dropRefused: () => cfg.dropRefused(),
+      // Pendant un « Sauvegarder », un départ de l'outil attend : rien n'est écrit deux fois.
+      write: () => saving ? Promise.resolve(false) : write(),
+      async repack(bytes) {
+        const z = await JSZip.loadAsync(bytes);
+        return z.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+      },
+      refresh
+    };
+  }
+
+  window.mtw = { tool, paint, save, userLoad, loadAnother, zip };
+})();
+/* ===== FIN DE LA MISSION DE TRAVAIL ===== */
+</script>
+<script>
 // ════════════════════════════════════════════════════════════════════════════
 // DCS Comm Plan Editor — Pipeline parser + extracteur + UI
 // ════════════════════════════════════════════════════════════════════════════
@@ -1036,14 +1180,10 @@ const I18N = {
     'empty.noType':            'Aucun type sélectionné — cochez des types dans le sélecteur ci-dessus.',
     'empty.noEdits':           'Aucune modification en cours. Éditez des fréquences pour les voir apparaître ici.',
     'empty.noResult':          'Aucun résultat pour ces filtres.',
-    'toast.saved.one':         '{file} sauvegardé — {n} modification',
-    'toast.saved.other':       '{file} sauvegardé — {n} modifications',
     'toast.noEffectiveChange': 'Aucune modification effective (valeurs inchangées). Sauvegarde annulée.',
     'toast.pickFile':          'Veuillez choisir un fichier .miz',
     'toast.loaded.one':        '{n} appareil jouable chargé depuis {file}',
     'toast.loaded.other':      '{n} appareils jouables chargés depuis {file}',
-    'toast.saveError':         'La sauvegarde a échoué : rien n\'a été téléchargé, vos modifications sont gardées.',
-    'toast.saveCheckError':    'Le fichier téléchargé n\'a pas pu être vérifié : ne l\'utilisez pas. Vos modifications sont gardées.',
     'toast.tplInvalid':        'Ce fichier n\'est pas un plan radio lisible (JSON).',
     'toast.tplUnknownFormat':  'Ce fichier JSON n\'est pas un plan radio du Comm Plan Editor.',
     'toast.tplNoConfig':       'Ce plan radio ne contient aucune configuration.',
@@ -1056,6 +1196,8 @@ const I18N = {
     'confirm.revertAll.title': 'Tout annuler ?',
     'confirm.revertAll.ok':    'Tout annuler',
     'confirm.revertAll.cancel':'Garder',
+    'toast.writeError':        'L\'écriture a échoué : la mission n\'a pas changé, vos modifications restent dans l\'outil.',
+    'spinner.patching':        'Écriture des modifications…',
     'confirm.pendingLost':     'Les modifications en attente seront perdues.',
     'confirm.pendingLost.title':  'Charger un autre .miz ?',
     'confirm.pendingLost.ok':     'Charger',
@@ -1126,14 +1268,10 @@ const I18N = {
     'empty.noType':            'No type selected — check types in the selector above.',
     'empty.noEdits':           'No changes in progress. Edit frequencies to see them appear here.',
     'empty.noResult':          'No results for these filters.',
-    'toast.saved.one':         '{file} saved — {n} change',
-    'toast.saved.other':       '{file} saved — {n} changes',
     'toast.noEffectiveChange': 'No effective change (values unchanged). Save cancelled.',
     'toast.pickFile':          'Please choose a .miz file',
     'toast.loaded.one':        '{n} player aircraft loaded from {file}',
     'toast.loaded.other':      '{n} player aircraft loaded from {file}',
-    'toast.saveError':         'Saving failed: nothing was downloaded, your changes are kept.',
-    'toast.saveCheckError':    'The downloaded file could not be checked: do not use it. Your changes are kept.',
     'toast.tplInvalid':        'This file is not a readable comm plan (JSON).',
     'toast.tplUnknownFormat':  'This JSON file is not a Comm Plan Editor comm plan.',
     'toast.tplNoConfig':       'This comm plan holds no configuration.',
@@ -1146,6 +1284,8 @@ const I18N = {
     'confirm.revertAll.title': 'Undo all changes?',
     'confirm.revertAll.ok':    'Undo all',
     'confirm.revertAll.cancel':'Keep',
+    'toast.writeError':        'Writing failed: the mission has not changed, your changes stay in the tool.',
+    'spinner.patching':        'Writing changes…',
     'confirm.pendingLost':     'Pending changes will be lost.',
     'confirm.pendingLost.title':  'Load another .miz?',
     'confirm.pendingLost.ok':     'Load',
@@ -1899,23 +2039,6 @@ function formatFreq(value) {
   return value.toFixed(3).replace(/\.?0+$/, '');
 }
 
-function generateFilename(originalName) {
-  return mtbOutName(originalName, 'MT', '.miz');
-}
-
-function triggerDownload(blob, filename) {
-  const dl  = new Blob([blob], { type: 'application/octet-stream' });
-  const url = URL.createObjectURL(dl);
-  const a   = document.createElement('a');
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-}
-
-function showSaveToast(filename, n) {
-  mtbToast(tn('toast.saved', n).split('{file}').join(filename), 'success');
-}
-
 function findSlotById(sid) {
   if (!UI_STATE.model) return null;
   for (const slot of UI_STATE.model.clientGroups) {
@@ -2003,86 +2126,47 @@ function applyPatches(srcText, patches) {
 }
 
 // Étape D : reconstruction zip
-async function rebuildMiz(patchedSrc, model) {
-  const newZip = new JSZip();
-  newZip.file('mission', patchedSrc);
-  const otherFiles = model.source.miz._otherFilesData;
-  if (otherFiles) {
-    Object.entries(otherFiles).forEach(function([name, data]) { newZip.file(name, data); });
-  }
-  return newZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+function rebuildMiz(patchedSrc, model) {
+  return mtw.zip(patchedSrc, model.source.miz._otherFilesData);
 }
 
-// Pipeline principal
-async function handleSave() {
-  if (!UI_STATE.model || UI_STATE.edits.size === 0) return;
-  const btnSave = document.getElementById('btn-save');
-  btnSave.classList.add('saving');
-  btnSave.disabled = true;
+// Pipeline d'écriture (le bloc « mission de travail » tient le sablier, le commit et le tout ou rien) : rend {blob, apply} ;
+// blob = le .miz écrit (null : aucun changement effectif), apply = l'outil prend le nouveau modèle et se redessine.
+async function prepareWrite() {
+  const model   = UI_STATE.model;
+  const srcText = model.source._text;
 
-  const srcText  = UI_STATE.model.source._text;
-  const model    = UI_STATE.model;
-  const filename = generateFilename(model.source.miz.filename);
-  const nSaved   = editStats().m;   // le compteur au moment de « Sauvegarder » : les modifications, pas les clés
+  // A : collecte + no-op
+  const basePatches = collectPatches(srcText);
+  if (basePatches.length === 0) {
+    return { blob: null, apply: function() { UI_STATE.edits.clear(); renderCards(); updateModCount(); updateExportBtn(); } };
+  }
 
-  let downloaded = false;
-  try {
-    // A : collecte + no-op
-    const basePatches = collectPatches(srcText);
-    if (basePatches.length === 0) {
-      mtbToast(t('toast.noEffectiveChange'), 'info');
-      return;
-    }
+  // B : couplage + tri + patch
+  const allPatches = addCoupledPatches(basePatches, srcText);
+  const patchedSrc = applyPatches(srcText, allPatches);
 
-    // B : couplage + tri + patch
-    const allPatches = addCoupledPatches(basePatches, srcText);
-    const patchedSrc = applyPatches(srcText, allPatches);
+  // C : retokenize
+  retokenizeSafety(patchedSrc);
 
-    // C : retokenize
-    retokenizeSafety(patchedSrc);
+  // D : zip
+  const blob = await rebuildMiz(patchedSrc, model);
 
-    // D : zip + download
-    const blob = await rebuildMiz(patchedSrc, model);
-    triggerDownload(blob, filename);
-    downloaded = true;
+  // E : ré-extraction du modèle depuis le texte écrit, avec les otherFiles et le nom original du fichier source
+  const otherFilesData = model.source.miz._otherFilesData;
+  const { tokens: newTk } = DCS_TOKENIZER.tokenize(patchedSrc);
+  const newAst = DCS_PARSER.parse(newTk);
+  const newModel = DCS_EXTRACTOR.extract(newAst, patchedSrc, model.source.miz.filename, otherFilesData, patchedSrc.split('\n'));
+  newModel.source.miz._otherFilesData = otherFilesData; // réattacher les binaires
 
-    // Greffe MT_onModuleSave (inerte en standalone)
-    if (window.parent !== window && window.parent.MT_onModuleSave) {
-      window.parent.MT_onModuleSave(blob, filename);
-    }
-
-    // E : post-sauvegarde — ré-extraction du modèle pour persistance. Le fichier est déjà téléchargé : un échec ici ne dit
-    // pas « rien n'a été téléchargé » (toast.saveCheckError), et les modifications restent en attente.
-    let newModel;
-    const originalFilename = model.source.miz.filename;
-    const otherFilesData   = model.source.miz._otherFilesData;
-    try {
-      const { tokens: newTk } = DCS_TOKENIZER.tokenize(patchedSrc);
-      const newAst = DCS_PARSER.parse(newTk);
-      // Conserver les otherFiles et le nom original du fichier source
-      newModel = DCS_EXTRACTOR.extract(newAst, patchedSrc, originalFilename, otherFilesData, patchedSrc.split('\n'));
-      newModel.source.miz._otherFilesData = otherFilesData; // réattacher les binaires
-    } catch (errCheck) {
-      console.error('[Save] Relecture après téléchargement :', errCheck);
-      mtbToast(t('toast.saveCheckError'), 'error');
-      return;
-    }
+  return { blob: blob, apply: function() {
     UI_STATE.model = newModel;
-
     buildTypeViews();
     UI_STATE.edits.clear();
     updateModCount();
     renderCards();
-    showSaveToast(filename, nSaved);
     updateExportBtn();
-
-  } catch (err) {
-    console.error('[Save] ERREUR :', err);
-    mtbToast(t(downloaded ? 'toast.saveCheckError' : 'toast.saveError'), 'error');
-  } finally {
-    btnSave.classList.remove('saving');
-    updateModCount();
-  }
+  } };
 }
 
 /* ===== POSTES RADIO (COMME AU COCKPIT) ===== */
@@ -2272,7 +2356,7 @@ dropBox.addEventListener('drop', function(e) {
 });
 function handleFile(file) {
   if (!file || !file.name.toLowerCase().endsWith('.miz')) { mtbToast(t('toast.pickFile'), 'warn'); return; }
-  loadMiz(file);
+  mtw.userLoad(file);
 }
 
 fileInput.addEventListener('change', function() { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
@@ -2286,16 +2370,10 @@ document.addEventListener('drop', function(e) {
 });
 
 // Bouton "Charger un autre .miz"
-document.getElementById('btn-load-new').addEventListener('click', async function() {
-  if (UI_STATE.edits.size > 0) {
-    const proceed = await mtbConfirm({
-      title:  t('confirm.pendingLost.title'),
-      text:   t('confirm.pendingLost'),
-      ok:     t('confirm.pendingLost.ok'),
-      cancel: t('confirm.pendingLost.cancel')
-    });
-    if (!proceed) return;
-  }
+document.getElementById('btn-load-new').addEventListener('click', function() { mtw.loadAnother(); });
+
+// Retour à la zone de dépôt, sans question
+function returnToDropZone() {
   // Reset state
   UI_STATE.edits.clear();
   mtbFieldClearAll();
@@ -2324,7 +2402,7 @@ document.getElementById('btn-load-new').addEventListener('click', async function
   // Reset file-input
   fileInput.value = '';
   updateModCount();
-});
+}
 
 async function loadMiz(file) {
   UI_STATE.model     = null;
@@ -2379,10 +2457,12 @@ async function loadMiz(file) {
     updateExportBtn();
     updateModCount();
     mtbToast(tn('toast.loaded', UI_STATE.model.clientGroups.length).split('{file}').join(file.name), 'success');
+    return true;
 
   } catch (err) {
     console.error('[CPE] Erreur chargement :', err);
     mtbToast(t(loadKey), 'error');
+    return false;
   } finally {
     mtbSpinnerHide();
   }
@@ -3415,7 +3495,7 @@ function editStats() {
     slots.add(sid);
     mods.add((typeOfSlot.get(sid) || sid) + '\u0000' + rest);
   }
-  return { m: mods.size, s: slots.size };
+  return { m: mods.size, s: slots.size, keys: Array.from(mods) };
 }
 
 function updateModCount() {
@@ -3433,23 +3513,25 @@ function updateModCount() {
     document.getElementById('filter-modified').checked = false;
     if (UI_STATE.model) { renderCards(); updateVisibleCount(); }
   }
-  const btnSave = document.getElementById('btn-save');
-  if (btnSave && !btnSave.classList.contains('saving')) {
-    btnSave.disabled = total === 0;
-    btnSave.title    = total === 0 ? t('footer.save.titleDisabled') : tn('footer.save.titleEnabled', n);
-    document.getElementById('btn-save-note').textContent = '';
-  }
+  document.getElementById('btn-save-note').textContent = '';
+  mtw.paint();
   document.querySelectorAll('.type-card').forEach(function(card) {
     card.classList.toggle('has-edits', typeHasEdits(card.dataset.type));
   });
   if (window.mph) mph.refresh();
 }
 
-document.getElementById('btn-save').addEventListener('click', function() {
-  // Une saisie refusée attend sa correction : rien n'est écrit, le premier champ marqué reprend le focus (I8).
-  const bad = document.querySelector('.mtb-field-err');
-  if (bad) { bad.focus(); return; }
-  handleSave();
+document.getElementById('btn-save').addEventListener('click', function() { mtw.save(); });
+
+mtw.tool({
+  id: 'cp',
+  load: loadMiz,
+  close: returnToDropZone,
+  keys: function() { return editStats().keys; },
+  dropRefused: function() { renderCards(); updateModCount(); },   // les cartes reprennent les dernières valeurs valables
+  prepare: prepareWrite,
+  refresh: updateModCount,
+  noChange: 'toast.noEffectiveChange'
 });
 
 document.getElementById('btn-undo-all').addEventListener('click', async () => {

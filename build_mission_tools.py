@@ -30,6 +30,7 @@ from messages_block import build_block as build_messages_block, BLOCK_BEGIN as M
 from mobile_block import build_block as build_mobile_block, BLOCK_BEGIN as MOBILE_BEGIN, BLOCK_END as MOBILE_END
 from brand_block import build_block as build_brand_block, BLOCK_BEGIN as BRAND_BEGIN, BLOCK_END as BRAND_END
 from camp_block import build_block as build_camp_block, BLOCK_BEGIN as CAMP_BEGIN, BLOCK_END as CAMP_END
+from travail_block import build_block as build_travail_block, BLOCK_BEGIN as TRAVAIL_BEGIN, BLOCK_END as TRAVAIL_END
 from icones_block import build_block as build_icones_block, BLOCK_BEGIN as ICONES_BEGIN, BLOCK_END as ICONES_END
 from parser_block import build_block as build_parser_block, BLOCK_BEGIN as PARSER_BEGIN, BLOCK_END as PARSER_END
 from pays_block import build_block as build_pays_block, BLOCK_BEGIN as PAYS_BEGIN, BLOCK_END as PAYS_END
@@ -37,7 +38,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.4.0'
-DEV_BUILD   = 5   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 6   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -432,6 +433,29 @@ def check_camp_block():
             print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
             sys.exit(1)
         print(f'  [OK] Bloc de la pastille de camp identique à camp_block.py ({src})')
+
+
+# Les modules qui portent le bloc de la mission de travail (travail_block.py) : les quatre outils, pas le shell.
+TRAVAIL_BLOCK_MODULES = ('modules/dcs_comm_plan_editor.html', 'modules/dcs_ground_unit_swapper.html',
+                         'modules/dcs_loadout_editor.html', 'modules/dcs_weather_editor.html')
+
+
+def check_travail_block():
+    """Garde d'identité : le bloc de la mission de travail doit figurer exactement une fois, tel quel, dans chacun des quatre
+    modules. Sinon le build s'arrête avant toute écriture."""
+    block = build_travail_block()
+    for src in TRAVAIL_BLOCK_MODULES:
+        try:
+            with open(os.path.join(SCRIPT_DIR, src), 'r', encoding='utf-8') as fh:
+                html = fh.read()
+        except OSError as exc:
+            print(f'  [ERREUR] Module illisible ({exc}) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        if html.count(block) != 1 or html.count(TRAVAIL_BEGIN) != 1 or html.count(TRAVAIL_END) != 1:
+            print(f'  [ERREUR] Le bloc de la mission de travail de {src} diffère de travail_block.py '
+                  f'(attendu : une fois, à l\'identique) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        print(f'  [OK] Bloc de la mission de travail identique à travail_block.py ({src})')
 
 
 # Les modules qui portent le bloc des icônes (icones_block.py) ; le shell construit le porte aussi (check_icones_text dans main()).
@@ -848,7 +872,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       --mt-accent-glow:rgba(201,166,74,0.25);
 
       /* ── Hauteur wf-bar (compense le recouvrement fixed) ── */
-      --wf-bar-h: 48px;
+      --wf-bar-h: 64px;
     }}
 
     *, *::before, *::after {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -1255,6 +1279,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
     /* Masquer la wf-bar en vue module (le module gère sa propre barre de save) */
     #wf-bar.in-module {{ display: none; }}
 
+    #wf-bar .wf-name {{ flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }}
+    #wf-bar .wf-name-line {{ display: flex; align-items: baseline; gap: 12px; min-width: 0; }}
     #wf-bar .wf-label {{
       font-family: var(--font-ui);
       font-size: var(--fs-sm);
@@ -1273,10 +1299,15 @@ def build_html(module_html_js, tile_uris, brand_uris):
       flex: 1;
       min-width: 0;
     }}
-    #wf-bar .wf-filename.empty {{
-      color: var(--text-dim);
-    }}
-    #wf-bar .wf-btn {{
+    #wf-bar .wf-filename.empty {{ color: var(--text-dim); }}
+    #wf-recap {{ font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.35; }}
+    #wf-recap:empty {{ display: none; }}
+    #wf-recap b {{ color: var(--mt-accent); font-weight: 600; }}
+    #wf-bar > .wf-btn, #wf-btn-more {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
       background: transparent;
       border: 1px solid var(--border);
       border-radius: 3px;
@@ -1288,24 +1319,18 @@ def build_html(module_html_js, tile_uris, brand_uris):
       cursor: pointer;
       flex-shrink: 0;
       transition: border-color 0.15s, color 0.15s;
-      min-height: 30px;
+      min-height: 44px;
     }}
-    #wf-bar .wf-btn:hover {{
-      border-color: var(--mt-accent);
-      color: var(--mt-accent);
-    }}
-    #wf-bar .wf-btn.primary {{
-      border-color: var(--mt-accent);
-      color: var(--mt-accent);
-    }}
-    #wf-bar .wf-btn.primary:hover {{
-      background: var(--mt-accent-dim);
-    }}
-    #wf-bar .wf-btn:disabled {{
-      opacity: 0.35;
-      cursor: default;
-      pointer-events: none;
-    }}
+    #wf-bar > .wf-btn:hover, #wf-btn-more:hover {{ border-color: var(--mt-accent); color: var(--mt-accent); }}
+    #wf-bar > .wf-btn.primary {{ border-color: var(--mt-accent); color: var(--mt-accent); }}
+    #wf-bar > .wf-btn.primary:hover {{ background: var(--mt-accent-dim); }}
+    /* « Sauvegarder » : le seul bouton plein de l'écran (C-16) */
+    #wf-bar > #wf-btn-save:not(:disabled) {{ background: var(--mt-accent); border-color: var(--mt-accent); color: #1A1A1A; font-weight: 600; }}
+    #wf-bar > .wf-btn:disabled {{ opacity: 0.4; cursor: default; pointer-events: none; }}
+    #wf-more {{ flex-shrink: 0; }}
+    #wf-more[hidden] {{ display: none; }}
+    #wf-btn-more {{ width: 44px; height: 44px; padding: 0; }}
+    #wf-btn-more.mtb-menu-btn::after {{ content: none; }}
 
     /* ── Barre du fichier de travail sur deux rangées au palier compact : le nom passe à la ligne au lieu d'être coupé,
        les boutons sont sur leur propre rangée, à droite. Sa hauteur réelle est reportée dans --wf-bar-h (script). ── */
@@ -1314,20 +1339,17 @@ def build_html(module_html_js, tile_uris, brand_uris):
         height: auto;
         flex-wrap: wrap;
         padding: 8px 12px;
-        gap: 0 12px;
+        gap: 6px 12px;
       }}
-      #wf-bar .wf-label {{ order: 1; }}
+      #wf-bar .wf-name {{ flex: 0 0 100%; }}
       #wf-bar .wf-filename {{
-        order: 2;
         flex: 1 1 0;
         overflow: visible;
         text-overflow: clip;
         white-space: normal;
         overflow-wrap: anywhere;
       }}
-      #wf-bar::after {{ content: ""; order: 3; flex: 0 0 100%; height: 0; }}
-      #wf-bar .wf-btn {{ order: 4; margin-top: 6px; }}
-      #wf-bar #wf-btn-load {{ margin-left: auto; }}
+      #wf-bar > #wf-btn-save {{ margin-left: auto; }}
     }}
 
     /* ── Paliers : intermédiaire et compact (cartes à plat, sans perspective) ── */
@@ -1418,10 +1440,21 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
   <!-- BARRE FICHIER DE TRAVAIL (fixed, hors flux) -->
   <div id="wf-bar">
-    <span class="wf-label" data-i18n="wf.label">Fichier de travail</span>
-    <span class="wf-filename empty" id="wf-filename" data-i18n-empty="wf.none">Aucun fichier chargé</span>
+    <div class="wf-name">
+      <div class="wf-name-line">
+        <span class="wf-label" data-i18n="wf.label">Fichier de travail</span>
+        <span class="wf-filename empty" id="wf-filename" data-i18n-empty="wf.none">Aucun fichier chargé</span>
+      </div>
+      <div id="wf-recap" aria-live="polite"></div>
+    </div>
     <button class="wf-btn primary" id="wf-btn-load" data-i18n="wf.load">Charger .miz</button>
+    <div class="mtb-menu-wrap" id="wf-more" hidden>
+      <button type="button" class="mtb-menu-btn" id="wf-btn-more" aria-haspopup="menu" aria-expanded="false">⋯</button>
+      <div class="mtb-menu" role="menu" hidden></div>
+    </div>
+    <button class="wf-btn" id="wf-btn-revert" disabled><span aria-hidden="true">↺</span><span data-i18n="wf.revert">Revenir à la mission d'origine</span></button>
     <button class="wf-btn" id="wf-btn-clear" disabled data-i18n="wf.clear">Vider</button>
+    <button class="wf-btn" id="wf-btn-save" disabled><span class="mti-slot" data-mti="save"></span><span data-i18n="wf.save">Sauvegarder</span></button>
     <input type="file" id="wf-file-input" accept=".miz" style="display:none">
   </div>
 
@@ -1475,18 +1508,36 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'wf.clear': 'Vider',
 
         /* Retour à l'accueil avec des modifications non sauvegardées */
-        'confirm.leave.title':  "Revenir à l'accueil ?",
-        'confirm.leave.text':   "Le {{module}} garde vos modifications, mais elles ne passent aux autres outils qu'après « Sauvegarder ».",
-        'confirm.leave.ok':     "Revenir à l'accueil",
-        'confirm.leave.cancel': "Rester",
 
         /* Réouverture d'un outil modifié dont le fichier de travail a changé */
-        'confirm.reload.title':  "Le fichier de travail a changé",
-        'confirm.reload.text':   "Le {{module}} a des modifications non sauvegardées. Le recharger avec {{file}} les efface ; le garder tel quel laisse de côté ce qui a changé dans le fichier de travail.",
-        'confirm.reload.ok':     "Recharger",
-        'confirm.reload.cancel': "Garder mes modifications",
 
         /* Fichier refusé (pas un .miz) ; nom du bouton de langue pour les lecteurs d'écran */
+        'wf.save': 'Sauvegarder',
+        'wf.revert': "Revenir à la mission d'origine",
+        'wf.more': 'Plus d’actions',
+        'wf.toSave.one': '{{n}} modification à sauvegarder',
+        'wf.toSave.other': '{{n}} modifications à sauvegarder',
+        'wf.inMission.one': '{{n}} déjà dans la mission',
+        'wf.inMission.other': '{{n}} déjà dans la mission',
+        'wf.saved.one': '{{file}} sauvegardé — {{n}} modification ({{recap}})',
+        'wf.saved.other': '{{file}} sauvegardé — {{n}} modifications ({{recap}})',
+        'wf.saveError': "La sauvegarde a échoué : rien n'a été téléchargé, vos modifications sont gardées.",
+        'spinner.save': 'Préparation du fichier…',
+        'confirm.lost.one': '{{n}} modification non sauvegardée sera perdue.',
+        'confirm.lost.other': '{{n}} modifications non sauvegardées seront perdues.',
+        'confirm.lost.cancel': 'Garder',
+        'confirm.load.title': 'Charger un autre .miz ?',
+        'confirm.load.ok': 'Charger',
+        'confirm.clear.title': 'Vider le fichier de travail ?',
+        'confirm.clear.ok': 'Vider',
+        'confirm.revert.title': "Revenir à la mission d'origine ?",
+        'confirm.revert.ok': 'Revenir',
+        'confirm.refused.title.one': 'Quitter sans cette valeur ?',
+        'confirm.refused.title.other': 'Quitter sans ces {{n}} valeurs ?',
+        'confirm.refused.text': '{{reason}} Vos autres modifications sont gardées dans la mission.',
+        'confirm.refused.ok.one': 'Quitter sans elle',
+        'confirm.refused.ok.other': 'Quitter sans elles',
+        'confirm.refused.cancel': 'Rester',
         'wf.notMiz': "Ce fichier n'est pas une mission DCS lisible (.miz). Choisissez un fichier enregistré par l'éditeur de mission.",
         'lang.aria': "Changer la langue",
       }},
@@ -1515,18 +1566,36 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'wf.clear': 'Clear',
 
         /* Back to the home screen with unsaved changes */
-        'confirm.leave.title':  'Back to the home screen?',
-        'confirm.leave.text':   "The {{module}} keeps your changes, but they reach the other tools only after Save.",
-        'confirm.leave.ok':     "Go back",
-        'confirm.leave.cancel': "Stay",
 
         /* Reopening a modified tool whose working file has changed */
-        'confirm.reload.title':  "The working file has changed",
-        'confirm.reload.text':   "The {{module}} has unsaved changes. Reloading it with {{file}} erases them; keeping it as is leaves out what changed in the working file.",
-        'confirm.reload.ok':     "Reload",
-        'confirm.reload.cancel': "Keep my changes",
 
         /* Refused file (not a .miz); language button name for screen readers */
+        'wf.save': 'Save',
+        'wf.revert': 'Back to the original mission',
+        'wf.more': 'More actions',
+        'wf.toSave.one': '{{n}} change to save',
+        'wf.toSave.other': '{{n}} changes to save',
+        'wf.inMission.one': '{{n}} already in the mission',
+        'wf.inMission.other': '{{n}} already in the mission',
+        'wf.saved.one': '{{file}} saved — {{n}} change ({{recap}})',
+        'wf.saved.other': '{{file}} saved — {{n}} changes ({{recap}})',
+        'wf.saveError': 'Saving failed: nothing was downloaded, your changes are kept.',
+        'spinner.save': 'Preparing the file…',
+        'confirm.lost.one': '{{n}} unsaved change will be lost.',
+        'confirm.lost.other': '{{n}} unsaved changes will be lost.',
+        'confirm.lost.cancel': 'Keep',
+        'confirm.load.title': 'Load another .miz?',
+        'confirm.load.ok': 'Load',
+        'confirm.clear.title': 'Clear the working file?',
+        'confirm.clear.ok': 'Clear',
+        'confirm.revert.title': 'Back to the original mission?',
+        'confirm.revert.ok': 'Go back',
+        'confirm.refused.title.one': 'Leave without this value?',
+        'confirm.refused.title.other': 'Leave without these {{n}} values?',
+        'confirm.refused.text': '{{reason}} Your other changes are kept in the mission.',
+        'confirm.refused.ok.one': 'Leave without it',
+        'confirm.refused.ok.other': 'Leave without them',
+        'confirm.refused.cancel': 'Stay',
         'wf.notMiz': "This file is not a readable DCS mission (.miz). Pick a file saved by the Mission Editor.",
         'lang.aria': "Change language",
       }}
@@ -1697,79 +1766,218 @@ def build_html(module_html_js, tile_uris, brand_uris):
     let activeModule = null;
 
     /* ══ FICHIER DE TRAVAIL — state ══
-       workingFile : File | null
-       Le File est recrée depuis des ArrayBuffer à l\'injection cross-realm (Phase B).
-       injectedFilePerModule : {{id: File}} — le fichier de travail (l\'objet File lui-même, pas son nom) que chaque outil
-       a lu : un outil n\'est relu que si le fichier de travail actuel n\'est pas celui qu\'il a lu. */
-    let workingFile = null;
-    const injectedFilePerModule = {{}};
+       origin  : la mission d'origine, le .miz choisi tel qu'il a été chargé : {{ name, bytes }}, ou null.
+       mission : la mission de travail, l'origine plus tout ce que les outils ont écrit : {{ name, bytes }}, ou null. Un objet neuf
+                 à chaque changement : un outil n'est relu que s'il n'a pas lu celui-là (readByTool) ou s'il n'a rien d'ouvert.
+                 Des octets, jamais le File choisi ; le nom reste celui de l'origine.
+       toSave  : par outil, les clés des modifications écrites dans la mission depuis le chargement ou le dernier téléchargement. */
+    let origin = null;
+    let mission = null;
+    const readByTool = {{}};
+    const toSave = {{}};
+    let downloading = false;
 
-    /* ── Callback de sauvegarde exposé aux modules ── */
-    window.MT_onModuleSave = function(blob, filename) {{
-      /* Met à jour workingFile avec le .miz sauvé par le module.
-         Le File sera reconstruit au bon realm à la prochaine injection. */
-      try {{
-        workingFile = new File([blob], filename, {{ type: 'application/octet-stream' }});
-        /* L\'outil qui sauvegarde est à jour : son texte écrit est la base du nouveau fichier de travail.
-           Les autres outils reliront à leur prochaine ouverture (leur File lu n\'est plus le fichier de travail). */
-        /* L\'outil à noter est celui dont l\'iframe a produit le blob (pas l\'écran affiché : le CPE et le WX sauvegardent
-           sans sablier, un autre outil peut être ouvert avant l\'arrivée de ce rappel). Aucun ne correspond : aucun noté. */
-        Object.keys(iframes).forEach(function(id) {{
-          try {{
-            if (blob instanceof iframes[id].contentWindow.Blob) injectedFilePerModule[id] = workingFile;
-          }} catch(e) {{}}
-        }});
+    function toolOf(id) {{ try {{ return iframes[id].contentWindow.MT_TOOL || null; }} catch(e) {{ return null; }} }}
+    function openTools() {{ return Object.keys(iframes).map(toolOf).filter(Boolean); }}
+    function pendingChanges() {{ return openTools().some(function(tool) {{ return tool.keys().length > 0; }}); }}
+    function savedCount() {{ return Object.keys(toSave).reduce(function(n, id) {{ return n + toSave[id].size; }}, 0); }}
+    function forgetToSave() {{ Object.keys(toSave).forEach(function(id) {{ delete toSave[id]; }}); }}
+    /* Texte à un nombre : <clé>.one pour n <= 1, <clé>.other au-delà. */
+    function tn(key, n) {{ return t(key + (n > 1 ? '.other' : '.one')).replace('{{n}}', function() {{ return n; }}); }}
+    function recapText() {{
+      return MODULES.filter(function(m) {{ return toSave[m.id] && toSave[m.id].size; }})
+        .map(function(m) {{ return m.logo + ' ' + toSave[m.id].size; }}).join(' · ');
+    }}
+
+    /* ── Ce que les outils appellent (bloc « mission de travail », travail_block.py) ── */
+    window.MT_SHELL = {{
+      /* total : les modifications à sauvegarder de tous les outils, plus celles en cours dans `id` (sans double compte) ;
+         inMission : celles déjà dans la mission ; note : le texte qui le dit, dans la langue courante. */
+      state: function(id) {{
+        var inMission = savedCount();
+        var total = inMission;
+        var tool = toolOf(id);
+        if (tool) tool.keys().forEach(function(k) {{ if (!(toSave[id] && toSave[id].has(String(k)))) total++; }});
+        return {{ total: total, inMission: inMission, note: inMission ? tn('wf.inMission', inMission) : '' }};
+      }},
+      /* Le .miz écrit par un outil devient la mission de travail. Faux, sans rien changer, si l'outil n'a pas lu la mission de
+         travail actuelle ou si le blob ne se lit pas. */
+      commit: async function(id, blob, keys) {{
+        try {{
+          var read = mission;
+          if (!read || readByTool[id] !== read) return false;
+          var bytes = new Uint8Array(await blob.arrayBuffer());
+          if (mission !== read || readByTool[id] !== read || !wfHasMissionEntry(bytes)) return false;
+          mission = {{ name: read.name, bytes: bytes }};
+          readByTool[id] = mission;
+          var set = toSave[id] || (toSave[id] = new Set());
+          keys.forEach(function(k) {{ set.add(String(k)); }});
+        }} catch(e) {{
+          console.error('[M·T] Écriture dans la mission de travail :', e);
+          return false;
+        }}
         updateWfBar();
-      }} catch(e) {{
-        console.warn('[M·T] MT_onModuleSave — erreur :', e);
-      }}
+        return true;
+      }},
+      /* Un .miz choisi par la personne dans un outil, et chargé : il devient l'origine et la mission de travail. */
+      adopt: async function(id, nom, octets) {{
+        setMission(String(nom), new Uint8Array(octets));
+        readByTool[id] = mission;
+      }},
+      download: downloadMission
     }};
 
-    /* ── Injection cross-realm du fichier de travail dans un module ── */
-    async function injectWorkingFile(iframe, id) {{
-      var wf = workingFile;
-      if (!wf) return;
-      if (injectedFilePerModule[id] === wf) return;
-      var win = iframe.contentWindow;
-      var doc = iframe.contentDocument;
-      if (!win || !doc) return;
-      var input = doc.getElementById('file-input');
-      if (!input) return;
+    /* La mission entière, recompressée par un outil ouvert (un changement vient toujours d'un outil ouvert ; le shell n'a pas
+       de bibliothèque zip), puis téléchargée. Un seul téléchargement par geste. Rend {{ ok, message }} (message vide : rien à dire). */
+    async function downloadMission() {{
+      var n = savedCount();
+      if (downloading || !mission || !n) return {{ ok: false, message: '' }};
+      downloading = true;
+      var shown = activeModule ? iframes[activeModule].contentWindow : window;
+      var recap = recapText();
+      shown.mtbSpinner(t('spinner.save'));
       try {{
-        var bytes = new Uint8Array(await wf.arrayBuffer());
-        var childFile = new win.File([bytes], wf.name, {{ type: 'application/octet-stream' }});
-        var dt = new win.DataTransfer();
-        dt.items.add(childFile);
-        input.files = dt.files;
-        input.dispatchEvent(new win.Event('change', {{ bubbles: true }}));
-        injectedFilePerModule[id] = wf;
+        await new Promise(function(r) {{ setTimeout(r, 0); }});
+        var win = iframes[Object.keys(iframes).find(toolOf)].contentWindow;
+        var blob = await win.MT_TOOL.repack(new win.Uint8Array(mission.bytes));
+        var name = window.mtbOutName(mission.name, 'MT', '.miz');
+        var url = URL.createObjectURL(new Blob([await blob.arrayBuffer()], {{ type: 'application/octet-stream' }}));
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function() {{ URL.revokeObjectURL(url); }}, 5000);
+        forgetToSave();
+        updateWfBar();
+        return {{ ok: true, message: tn('wf.saved', n).replace('{{file}}', function() {{ return name; }}).replace('{{recap}}', recap) }};
       }} catch(e) {{
-        console.error('[M·T] injectWorkingFile — erreur cross-realm :', e);
+        console.error('[M·T] Sauvegarde :', e);
+        return {{ ok: false, message: t('wf.saveError') }};
+      }} finally {{
+        shown.mtbSpinnerHide();
+        downloading = false;
       }}
+    }}
+
+    /* L'outil affiché lit la mission de travail s'il n'a pas lu celle-là, ou s'il n'a aucune mission ouverte. */
+    async function readMission(id) {{
+      var tool = toolOf(id);
+      if (!tool) return;
+      var win = iframes[id].contentWindow;
+      var wanted = mission;
+      if (!wanted || (readByTool[id] === wanted && win.UI_STATE.model)) {{ tool.refresh(); return; }}
+      readByTool[id] = wanted;
+      try {{
+        var file = new win.File([wanted.bytes], wanted.name, {{ type: 'application/octet-stream' }});
+        if (!(await tool.open(file)) && readByTool[id] === wanted) delete readByTool[id];
+      }} catch(e) {{
+        console.error('[M·T] Lecture de la mission de travail :', e);
+        delete readByTool[id];
+      }}
+    }}
+
+    function renderRecap(n) {{
+      var el = document.getElementById('wf-recap');
+      el.textContent = '';
+      if (!n) return;
+      var head = document.createElement('b');
+      head.textContent = tn('wf.toSave', n);
+      el.appendChild(head);
+      MODULES.forEach(function(m) {{
+        var count = toSave[m.id] && toSave[m.id].size;
+        if (!count) return;
+        var sigil = document.createElement('span');
+        sigil.setAttribute('role', 'img');
+        sigil.setAttribute('aria-label', m.name);
+        sigil.title = m.name;
+        sigil.textContent = m.logo;
+        el.append(' · ', sigil, ' ' + count);
+      }});
     }}
 
     function updateWfBar() {{
-      const fnEl  = document.getElementById('wf-filename');
-      const btnCl = document.getElementById('wf-btn-clear');
+      var fnEl = document.getElementById('wf-filename');
       if (!fnEl) return;
-      if (workingFile) {{
-        fnEl.textContent = workingFile.name;
-        fnEl.classList.remove('empty');
-        if (btnCl) btnCl.disabled = false;
-      }} else {{
-        fnEl.textContent = t('wf.none');
-        fnEl.classList.add('empty');
-        if (btnCl) btnCl.disabled = true;
-      }}
+      var n = savedCount();
+      var name = mission ? mission.name : t('wf.none');
+      fnEl.textContent = name;
+      fnEl.title = name;
+      fnEl.classList.toggle('empty', !mission);
+      document.querySelector('#wf-bar .wf-label').hidden = !!mission;
+      document.getElementById('wf-btn-load').classList.toggle('primary', !mission);
+      document.getElementById('wf-btn-clear').disabled = !mission;
+      document.getElementById('wf-btn-revert').disabled = !mission || mission.bytes === origin.bytes;
+      document.getElementById('wf-btn-save').disabled = !n;
+      var more = document.getElementById('wf-btn-more');
+      more.title = t('wf.more');
+      more.setAttribute('aria-label', t('wf.more'));
+      renderRecap(n);
+      openTools().forEach(function(tool) {{
+        try {{ tool.refresh(); }} catch(e) {{ console.error('[M·T] Rafraîchissement d\\'un outil :', e); }}
+      }});
     }}
 
-    function setWorkingFile(file) {{
-      workingFile = file || null;
+    function setMission(name, bytes) {{
+      origin = {{ name: name, bytes: bytes }};
+      mission = {{ name: name, bytes: bytes }};
+      forgetToSave();
       updateWfBar();
     }}
 
-    function clearWorkingFile() {{
-      setWorkingFile(null);
+    /* La question avant de perdre des modifications à sauvegarder (kind : load, clear, revert). Vrai : on continue. */
+    async function confirmLost(kind) {{
+      var n = savedCount();
+      if (!n) return true;
+      return await mtbConfirm({{
+        title:  t('confirm.' + kind + '.title'),
+        text:   tn('confirm.lost', n),
+        ok:     t('confirm.' + kind + '.ok'),
+        cancel: t('confirm.lost.cancel'),
+        focus:  'cancel'
+      }});
+    }}
+
+    async function clearWorkingFile() {{
+      if (!(await confirmLost('clear'))) return;
+      origin = mission = null;
+      forgetToSave();
+      openTools().forEach(function(tool) {{ tool.close(); }});
+      updateWfBar();
+    }}
+
+    async function revertToOrigin() {{
+      if (!(await confirmLost('revert'))) return;
+      mission = {{ name: origin.name, bytes: origin.bytes }};
+      forgetToSave();
+      updateWfBar();
+    }}
+
+    async function saveFromHome() {{
+      var res = await downloadMission();
+      if (res.message) mtbToast(res.message, res.ok ? 'success' : 'error');
+    }}
+
+    /* Aux paliers intermédiaire et compact, « Revenir à la mission d'origine » et « Vider » sont dans le menu ⋯ : déplacés,
+       jamais recopiés. */
+    function initWfMenu() {{
+      var narrow = window.matchMedia('(max-width: 1023px), (orientation: portrait) and (max-width: 1079px)');
+      var wrap = document.getElementById('wf-more');
+      var menu = wrap.querySelector('.mtb-menu');
+      var save = document.getElementById('wf-btn-save');
+      var moved = [document.getElementById('wf-btn-revert'), document.getElementById('wf-btn-clear')];
+      function place() {{
+        wrap.hidden = !narrow.matches;
+        menu.hidden = true;
+        document.getElementById('wf-btn-more').setAttribute('aria-expanded', 'false');
+        moved.forEach(function(btn) {{
+          if (narrow.matches) {{ btn.setAttribute('role', 'menuitem'); menu.appendChild(btn); }}
+          else {{ btn.removeAttribute('role'); save.parentNode.insertBefore(btn, save); }}
+        }});
+      }}
+      narrow.addEventListener('change', place);
+      place();
     }}
 
     /* Vrai si l'archive zip (octets) a une entrée nommée exactement « mission » à la racine. Lit le répertoire central
@@ -1815,12 +2023,13 @@ def build_html(module_html_js, tile_uris, brand_uris):
        file == null : aucun fichier au nom en .miz n'a été déposé. */
     async function acceptWorkingFile(file) {{
       var ok = false;
+      var bytes = null;
       if (file && file.name.toLowerCase().endsWith('.miz')) {{
         try {{
           var head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
           ok = head.length === 4 && head[0] === 0x50 && head[1] === 0x4B && head[2] === 0x03 && head[3] === 0x04;
           if (ok) {{
-            var bytes = new Uint8Array(await file.arrayBuffer());
+            bytes = new Uint8Array(await file.arrayBuffer());
             ok = wfHasMissionEntry(bytes);
           }}
         }} catch(e) {{
@@ -1828,7 +2037,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         }}
       }}
       if (!ok) {{ mtbToast(t('wf.notMiz'), 'error'); return; }}
-      setWorkingFile(file);
+      if (await confirmLost('load')) setMission(file.name, bytes);
     }}
 
     /* ── Handlers boutons wf-bar ── */
@@ -1837,6 +2046,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
         document.getElementById('wf-file-input').click();
       }});
       document.getElementById('wf-btn-clear').addEventListener('click', clearWorkingFile);
+      document.getElementById('wf-btn-revert').addEventListener('click', revertToOrigin);
+      document.getElementById('wf-btn-save').addEventListener('click', saveFromHome);
       document.getElementById('wf-file-input').addEventListener('change', function(e) {{
         var f = e.target.files && e.target.files[0];
         if (f) acceptWorkingFile(f);
@@ -1943,50 +2154,13 @@ def build_html(module_html_js, tile_uris, brand_uris):
       }});
     }}
 
-    /* ── Garde édits non sauvegardés ────────────────────── */
-    function hasUnsavedEdits(id) {{
-      if (!iframes[id]) return false;
-      try {{
-        var win = iframes[id].contentWindow;
-        if (!win || !win.UI_STATE) return false;
-        var edits = win.UI_STATE.edits;
-        if (!edits) return false;
-        /* CP et GU : Map → .size ; WX : objet plain → Object.keys */
-        if (typeof edits.size === 'number') return edits.size > 0;
-        return Object.keys(edits).length > 0;
-      }} catch(e) {{
-        return false;
-      }}
-    }}
-
     /* ── Navigation ──────────────────────────────────────── */
-    let reopenAsking = false;
-    async function openModule(id) {{
+    function openModule(id) {{
       const mod = MODULES.find(function(m) {{ return m.id === id; }});
       if (!mod) return;
       if (!MODULE_HTML[id]) {{
         console.warn('[M·T] Module ' + id + ' : base64 vide, abandon');
         return;
-      }}
-
-      /* Outil déjà ouvert, modifié, dont le fichier de travail n\'est pas celui qu\'il a lu : une question avant de
-         l\'afficher. « Garder mes modifications » (ou Échap, ou le fond) l\'affiche sans rien relire. */
-      let keepEdits = false;
-      if (iframes[id] && workingFile && injectedFilePerModule[id] !== workingFile && hasUnsavedEdits(id)) {{
-        if (reopenAsking) return;
-        reopenAsking = true;
-        try {{
-          const reload = await mtbConfirm({{
-            title:  t('confirm.reload.title'),
-            text:   t('confirm.reload.text').replace(/\\{{(module|file)\\}}/g, function(m, k) {{ return k === 'module' ? mod.name : workingFile.name; }}),
-            ok:     t('confirm.reload.ok'),
-            cancel: t('confirm.reload.cancel'),
-            focus:  'cancel'
-          }});
-          keepEdits = !reload;
-        }} finally {{
-          reopenAsking = false;
-        }}
       }}
 
       /* Une entrée d'historique (même adresse) par ouverture depuis l'accueil : le retour du navigateur la consomme. */
@@ -2031,8 +2205,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
             var lang = hdr.querySelector('#btn-lang');
             if (lang) hdr.appendChild(lang);
           }}
-          /* ── Injection fichier de travail (cross-realm) ── */
-          injectWorkingFile(iframe, id);
+          /* ── Lecture de la mission de travail (cross-realm) ── */
+          readMission(id);
         }});
 
         moduleView.appendChild(iframe);
@@ -2040,22 +2214,40 @@ def build_html(module_html_js, tile_uris, brand_uris):
       }} else {{
         iframes[id].style.display = 'block';
         document.getElementById('module-loading').classList.add('hidden');
-        if (!keepEdits) injectWorkingFile(iframes[id], id);
       }}
 
       activeModule = id;
+      readMission(id);
     }}
 
-    /* La question avant de quitter un outil modifié (confirm.leave*). Vrai : on peut partir. */
-    async function confirmLeaveTool() {{
-      if (!activeModule || !hasUnsavedEdits(activeModule)) return true;
-      var modName = (MODULES.find(function(m) {{ return m.id === activeModule; }}) || {{}}).name || activeModule;
-      return await mtbConfirm({{
-        title:  t('confirm.leave.title'),
-        text:   t('confirm.leave.text').replace('{{module}}', modName),
-        ok:     t('confirm.leave.ok'),
-        cancel: t('confirm.leave.cancel')
-      }});
+    /* Quitter l'outil affiché écrit ses modifications dans la mission de travail, sans question ni téléchargement ; une saisie
+       refusée, elle, se demande. Vrai : on peut partir. */
+    async function leaveTool() {{
+      const tool = toolOf(activeModule);
+      if (!tool) return true;
+      if (downloading) return false;
+      const iframe = iframes[activeModule];
+      const doc = iframe.contentDocument;
+      /* Une saisie pas encore validée (retour du navigateur) l'est avant de lire les refus et les modifications. */
+      if (doc.activeElement && doc.activeElement !== doc.body) doc.activeElement.blur();
+      const refused = tool.refused();
+      if (refused.length) {{
+        const n = refused.length;
+        const leave = await mtbConfirm({{
+          title:  tn('confirm.refused.title', n),
+          text:   t('confirm.refused.text').replace('{{reason}}', function() {{ return refused[0]; }}),
+          ok:     tn('confirm.refused.ok', n),
+          cancel: t('confirm.refused.cancel'),
+          focus:  'cancel'
+        }});
+        if (!leave) {{
+          const bad = doc.querySelector('.mtb-field-err');
+          if (bad) {{ iframe.focus(); bad.focus(); }}
+          return false;
+        }}
+        tool.dropRefused();
+      }}
+      return !tool.keys().length || await tool.write();
     }}
 
     /* Retour à l'accueil : l'outil reste en mémoire (ses modifications aussi), seul l'affichage change. */
@@ -2074,12 +2266,22 @@ def build_html(module_html_js, tile_uris, brand_uris):
       }} catch(e) {{}}
     }}
 
-    /* « Mission Tools » (précédé du chevron) : la question s'il y a des modifications, puis l'accueil, affiché une fois revenu sur l'entrée
-       d'historique de l'accueil ; l'entrée de l'outil est consommée (le popstate qu'il provoque est ignoré). */
+    /* « Mission Tools » (précédé du chevron) et le retour du navigateur : les modifications sont écrites (leaveTool), puis
+       l'accueil, affiché une fois revenu sur l'entrée d'historique de l'accueil ; l'entrée de l'outil est consommée (le popstate
+       qu'il provoque est ignoré). Un second départ pendant le premier est ignoré. */
+    let leaving = false;
     async function goHub() {{
-      if (!(await confirmLeaveTool())) return;
-      if (onToolEntry()) await historyBack();
-      showHome();
+      if (leaving) return;
+      leaving = true;
+      try {{
+        let left = false;
+        try {{ left = await leaveTool(); }} catch(e) {{ console.error('[M·T] Départ de l\\'outil :', e); }}
+        if (!left) {{ if (!onToolEntry()) pushToolEntry(); return; }}
+        if (onToolEntry()) await historyBack();
+        showHome();
+      }} finally {{
+        leaving = false;
+      }}
     }}
 
     /* ── La page retenue : historique, question du navigateur ─────────────────────────────────────────── */
@@ -2104,9 +2306,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
     /* Règle, quel que soit le chemin : l'entrée courante est celle d'un outil si et seulement si un outil est affiché, et il
        n'y a jamais plus d'une entrée au-dessus de l'accueil. Le retour du navigateur (geste, bouton, history.back())
-       depuis un outil fait ce que fait « Mission Tools » (le bouton retour) : on est déjà revenu à l'entrée de l'accueil ; avec des
-       modifications, la question, après laquelle l'historique est relu avant d'y toucher ; « Rester » ne remet l'entrée
-       de l'outil que si elle manque, « Revenir » n'affiche l'accueil qu'une fois revenu sur l'entrée de l'accueil.
+       depuis un outil fait ce que fait « Mission Tools » (le bouton retour) : on est déjà revenu à l'entrée de l'accueil ; si
+       l'on reste (saisie refusée gardée, écriture en échec), l'entrée de l'outil est remise si elle manque.
        Arriver sur une entrée d'outil sans outil affiché (Avancer) : on revient en arrière en silence. */
     window.addEventListener('popstate', async function() {{
       if (ignorePops > 0) {{ ignorePops--; return; }}
@@ -2115,19 +2316,13 @@ def build_html(module_html_js, tile_uris, brand_uris):
         return;
       }}
       if (onToolEntry()) return;
-      if (!(await confirmLeaveTool())) {{
-        if (!onToolEntry()) pushToolEntry();
-        return;
-      }}
-      if (onToolEntry()) await historyBack();
-      showHome();
+      await goHub();
     }});
 
-    /* Tant qu'un outil ouvert (affiché ou non) a des modifications non sauvegardées, le navigateur pose sa question avant
-       de fermer ou de recharger la page. */
+    /* Tant qu'une modification est en cours dans un outil ou reste à sauvegarder, le navigateur pose sa question avant de
+       fermer ou de recharger la page. */
     window.addEventListener('beforeunload', function(e) {{
-      var dirty = Object.keys(iframes).some(function(iid) {{ return hasUnsavedEdits(iid); }});
-      if (!dirty) return;
+      if (!savedCount() && !pendingChanges()) return;
       e.preventDefault();
       e.returnValue = '';
     }});
@@ -2157,6 +2352,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       updateFlagButton();
       renderCards();
       renderGhosts();
+      initWfMenu();
       if (typeof ResizeObserver === 'function') new ResizeObserver(syncWfBarHeight).observe(document.getElementById('wf-bar'));
       window.addEventListener('resize', syncWfBarHeight);
       syncWfBarHeight();
@@ -2196,6 +2392,7 @@ def main():
     check_radio_block()
     check_listes_block()
     check_camp_block()
+    check_travail_block()
     check_icones_block()
     check_messages_block()
     check_mobile_block()
