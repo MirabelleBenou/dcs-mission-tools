@@ -1,6 +1,6 @@
 # Tests
 
-Two benches and a browser test, all run **from the repository root**. None touches the repository: the missions they write
+Two benches and two browser tests, all run **from the repository root**. None touches the repository: the missions they write
 go to a temporary folder.
 
 | Bench | Command | Needs |
@@ -8,6 +8,7 @@ go to a temporary folder.
 | Lua table separators | `python3 -B tests/test_lua_separators.py` | Python 3.10 or later, and Node |
 | Round trips | `python3 -B tests/run_roundtrips.py [mission.miz ...]` | Python 3.10 or later, `pip install playwright lupa`, a Chromium for Playwright, `dist/dcs_mission_tools.html` built |
 | One mission, one save | `python3 -B -m pytest -q tests/test_une_sauvegarde.py` | the same, and `pytest` |
+| Date, time and credits | `python3 -B -m pytest -q tests/test_date_credits.py` | the same, and `pytest` |
 
 `pip install -r tests/requirements.txt` installs the Python packages. Playwright needs a Chromium: either `playwright install chromium`,
 or point `PLAYWRIGHT_BROWSERS_PATH` at a folder that already has one.
@@ -31,6 +32,14 @@ value is asked about before leaving, by « ◄ Mission Tools » and by the brows
 *Clear* reach the tools; opening the Weather Editor changes nothing, on a mission derived from `fixtures/pydcs.miz`; a tool is
 not left while it reads; the browser's back button answers a tool's open question with « no »; a file picked in a tool is read
 once. **Rebuild `dist/` before running it.**
+
+## Date, time and credits — `test_date_credits.py`
+
+What it proves, through the built shell at 1280 × 900: the Weather Editor shows and reads the date in the language of the tool and
+the time on 24 hours, with or without separators, and writes them in the `.miz`; a date that does not exist, `24:00` and an empty
+field are refused; a language change rewrites a date and keeps a refused one; an untouched start time keeps its seconds; the
+credits open from their *i* with the keyboard and close with Escape, which in the Loadout Editor composer closes them alone; a
+refused frequency of the Comm Plan Editor stays in its field when the language changes. **Rebuild `dist/` before running it.**
 
 ## Round trips — `run_roundtrips.py`
 

@@ -1388,7 +1388,7 @@ function setLang(lang, fromStorage) {
   updateFlagButton();
   updateDocTitle();
   try { applyI18nStatic(); } catch(e) { console.warn('[i18n] applyI18nStatic:', e); }
-  try { if (UI_STATE.model) renderCards(); } catch(e) { console.warn('[i18n] renderCards:', e); }
+  try { if (UI_STATE.model) renderCardsKeepingRefused(); } catch(e) { console.warn('[i18n] renderCards:', e); }
   try { refreshTypeMeta(); } catch(e) { console.warn('[i18n] refreshTypeMeta:', e); }
   try { updateModCount(); } catch(e) { console.warn('[i18n] updateModCount:', e); }
   try { updateVisibleCount(); } catch(e) { console.warn('[i18n] updateVisibleCount:', e); }
@@ -2783,6 +2783,36 @@ function renderCards() {
 
   updateVisibleCount();
   if (window.mph) mph.refresh();
+}
+
+// Au changement de langue, chaque champ refusé passe tel quel dans les cartes redessinées : l'élément lui-même (donc ce qui y est
+// tapé et sa marque) et sa raison, que mtbFieldRelabel traduit ensuite (I8). Ni focus ni défilement de plus.
+function renderCardsKeepingRefused() {
+  const held = [];
+  document.querySelectorAll('#cards-list .freq-input.mtb-field-err').forEach(function(input) {
+    const card = input.closest('.type-card');
+    const msg = document.getElementById(input.getAttribute('data-mtb-msg'));
+    if (!card || !msg) return;
+    held.push({ type: card.dataset.type, at: Array.from(card.querySelectorAll('.freq-input')).indexOf(input), input: input, msg: msg,
+      afterRow: msg.previousElementSibling === input.parentNode, focused: document.activeElement === input });
+  });
+  held.forEach(function(h) { h.msg.remove(); h.input.remove(); });  // hors d'atteinte de l'effacement des marques de renderCards
+  renderCards();
+  const cards = Array.from(document.querySelectorAll('#cards-list .type-card'));
+  held.forEach(function(h) {
+    const card = cards.find(function(c) { return c.dataset.type === h.type; });
+    const fresh = card && card.querySelectorAll('.freq-input')[h.at];
+    if (!fresh) return;
+    // Les attributs traduits viennent du champ redessiné
+    h.input.className = fresh.className + ' mtb-field-err';
+    ['title', 'placeholder'].forEach(function(a) {
+      if (fresh.hasAttribute(a)) h.input.setAttribute(a, fresh.getAttribute(a)); else h.input.removeAttribute(a);
+    });
+    fresh.replaceWith(h.input);
+    const host = h.afterRow ? h.input.parentNode : h.input;
+    host.parentNode.insertBefore(h.msg, host.nextSibling);
+    if (h.focused) h.input.focus({ preventScroll: true });
+  });
 }
 
 function getFilteredViews() {

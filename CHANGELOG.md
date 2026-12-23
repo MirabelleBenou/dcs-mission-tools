@@ -58,6 +58,13 @@ The version shows once, at the bottom of the home screen: a released file shows 
 - Leaving a tool with a refused entry asks first; *Undo all* covers the changes made since the tool was opened or last saved.
 - Loading another .miz, or clearing the working file, asks first when there are changes left to save.
 
+**Date, time and credits**
+- The Weather Editor writes the date in the language of the tool, *14/06/2026* in French and *2026-06-14* in English, and the time on 24 hours, whatever the browser.
+- The start time is named for what it is in DCS: the local time of the theatre, no longer UTC.
+- A date or a time can be typed without separators (*0630*).
+- Credits open from a small *i*, on the home screen, on each tool's empty screen and on the aircraft drawing of the Loadout Editor.
+- In the Comm Plan Editor, a refused frequency stays in its field when the language changes.
+
 ## MT-V2.4.0 — 2026-12-09
 
 **Loadout Editor: stores by category**

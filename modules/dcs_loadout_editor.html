@@ -570,16 +570,15 @@
     .cmp-x { background: none; border: none; color: var(--text-dim); font-size: var(--fs-xl); line-height: 1; cursor: pointer; padding: 0 4px; font-family: var(--font-mono); }
     .cmp-x:hover, .cmp-x:focus-visible { color: var(--text); }
     #cmp-wrap { position: relative; margin: 16px 20px 0; }
-    .cmp-view { position: relative; background: var(--cmp-frame); padding: 14px 14px 34px; border-radius: 4px; }
+    .cmp-view { position: relative; background: var(--cmp-frame); padding: 26px 14px 34px; border-radius: 4px; }
+    @media (pointer: coarse) { .cmp-view { padding-top: 32px; } }
     .cmp-wrap-strip .cmp-view { border-radius: 4px 4px 0 0; }
     .cmp-svgbox { position: relative; margin: 0 auto; width: min(100%, calc(58vh * var(--r))); }
     .cmp-svgbox > svg { display: block; width: 100%; height: auto; }
     .cmp-svgbox svg [stroke]:not([stroke="none"]) { stroke: var(--text-2); }
     .cmp-svgbox svg [fill="#ffffff"] { fill: var(--cmp-frame); }
-    .cmp-credit {
-      position: absolute; right: 10px; top: 6px; z-index: 4; max-width: calc(100% - 20px);
-      font-size: var(--fs-sm); line-height: 1.3; color: var(--text-dim); background: var(--cmp-frame); padding: 0 4px; text-align: right;
-    }
+    /* Le « i » du dessin (credits_block.py) : son pictogramme tient tout entier dans la marge haute, au-dessus des traits */
+    .cmp-view > .mtc-i { position: absolute; top: 0; right: 0; z-index: 4; }
     .cmp-num {
       position: absolute; transform: translate(-50%, 8px); font: 600 var(--fs-xs) var(--font-mono); line-height: 15px;
       color: var(--accent-text); background: var(--cmp-strip); border: 1px solid var(--accent); border-radius: 3px; padding: 0 3px; white-space: nowrap;
@@ -627,7 +626,6 @@
       #cmp-wrap { margin: 12px 12px 0; }
       .cmp-view { padding-bottom: 8px; }
       .cmp-svgbox { margin-bottom: 46px; }
-      .cmp-credit { position: static; max-width: none; padding: 0; }
       .cmp-list { grid-template-columns: minmax(0, 1fr); padding: 14px 12px; }
       .cmp-foot { padding: 12px; }
       .cmp-foot .sp { margin-left: 0; }
@@ -1293,7 +1291,6 @@ const I18N = {
     'cmp.from':                    'Partir de',
     'cmp.empty':                   'Vide',
     'cmp.close':                   'Fermer',
-    'cmp.credit':                  'Illustration : Goldwolf, DCS Reference Guide — avec son accord',
     'cmp.none':                    '— vide —',
     'cmp.offTable':                '(hors table)',
     'cmp.offMenu':                 '(hors menu de DCS)',
@@ -1512,7 +1509,6 @@ const I18N = {
     'cmp.from':                    'Start from',
     'cmp.empty':                   'Empty',
     'cmp.close':                   'Close',
-    'cmp.credit':                  'Illustration: Goldwolf, DCS Reference Guide — used with permission',
     'cmp.none':                    '— empty —',
     'cmp.offTable':                '(not in table)',
     'cmp.offMenu':                 '(not offered by DCS)',
@@ -16321,7 +16317,7 @@ function cmpBuild() {
         h += '<span class="cmp-num" data-st="' + escHtml(k) + '" style="left:' + (s.x / W * 100).toFixed(2) + '%;top:' + (s.y / H * 100).toFixed(2) + '%">' + escHtml(stationLabel(CMP.type, k)) + '</span>';
       }
     }
-    h += '</div><div class="cmp-credit">' + escHtml(t('cmp.credit')) + '</div></div>';
+    h += '</div>' + (window.mtcButton ? window.mtcButton('art') : '') + '</div>';
     if (!small) {
       h += '<svg id="cmp-leads" aria-hidden="true"></svg><div class="cmp-strip" style="--n:' + ks.length + '">';
       ks.forEach((k, i) => {
