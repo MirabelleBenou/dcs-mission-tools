@@ -33,7 +33,7 @@ _JS = r"""
   const CSS = `
 #app-header .header-logo { display: inline-flex; align-items: center; gap: 8px; }
 .mtb-picto { flex: 0 0 auto; }
-.mtb-signature { text-align: center; font: 500 12px var(--font-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #C9A64A; margin: 0 0 10px; }
+.mtb-signature { text-align: center; font: 500 var(--fs-sm) var(--font-ui); letter-spacing: 2.5px; text-transform: uppercase; color: #C9A64A; margin: 0 0 10px; }
 .mtb-signature img { vertical-align: -4px; margin-right: 8px; }
 .drop-box + .mtb-signature { margin-top: 20px; }
 `;

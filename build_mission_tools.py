@@ -792,7 +792,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-ui);
-      font-size: 15px;
+      font-size: var(--fs-base);
       line-height: 1.5;
       height: 100%;
       overflow: hidden;
@@ -815,7 +815,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     }}
     .header-logo {{
       font-family: var(--font-mono);
-      font-size: 15px;
+      font-size: var(--fs-base);
       font-weight: 700;
       color: var(--mt-accent);
       letter-spacing: 0.05em;
@@ -825,7 +825,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     }}
     .header-picto {{ flex: 0 0 auto; }}
     .header-title {{
-      font-size: 14px;
+      font-size: var(--fs-base);
       font-weight: 600;
       color: var(--text);
     }}
@@ -846,7 +846,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       justify-content: center;
       gap: 5px;
       font-family: var(--font-mono);
-      font-size: 10px;
+      font-size: var(--fs-xs);
       color: var(--text-dim);
       transition: border-color 0.15s, color 0.15s;
     }}
@@ -938,7 +938,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       text-align: center;
       color: #BFBFBF;
       font-family: var(--font-mono);
-      font-size: 14px;
+      font-size: var(--fs-md);
       letter-spacing: 0.15em;
       text-transform: uppercase;
     }}
@@ -946,14 +946,14 @@ def build_html(module_html_js, tile_uris, brand_uris):
       margin-top: -4px;
       max-width: 100%;
       text-align: center;
-      font-size: 11px;
+      font-size: var(--fs-sm);
       color: var(--text-dim);
       overflow-wrap: anywhere;
     }}
     #credits a {{ color: inherit; text-decoration: underline; }}
     #credits .credits-signature {{
       text-align: center;
-      font: 500 12px var(--font-ui);
+      font: 500 var(--fs-sm) var(--font-ui);
       letter-spacing: 2.5px;
       text-transform: uppercase;
       color: #C9A64A;
@@ -963,7 +963,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     #credits .credits-line + .credits-line {{ margin-top: 6px; }}
     .section-title {{
       font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: var(--fs-md);
       letter-spacing: 0.2em;
       text-transform: uppercase;
       color: #CFCFCF;
@@ -1052,7 +1052,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       align-items: center;
       justify-content: center;
       font-family: var(--font-mono);
-      font-size: 28px;
+      font-size: var(--fs-xl);
       font-weight: 700;
       color: var(--card-accent, var(--text-dim));
       opacity: 0.4;
@@ -1072,7 +1072,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     }}
     .card-logo {{
       font-family: var(--font-mono);
-      font-size: 14px;
+      font-size: var(--fs-md);
       font-weight: 700;
       color: var(--card-accent, var(--text-dim));
       letter-spacing: 0.05em;
@@ -1082,12 +1082,12 @@ def build_html(module_html_js, tile_uris, brand_uris):
       border-radius: 3px;
     }}
     .card-name {{
-      font-size: 17px;
+      font-size: var(--fs-lg);
       font-weight: 600;
       color: #F2F2F2;
     }}
     .card-descriptor {{
-      font-size: 14px;
+      font-size: var(--fs-md);
       color: var(--text-2);
       line-height: 1.5;
     }}
@@ -1096,7 +1096,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       align-items: center;
       gap: 6px;
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: var(--fs-sm);
       color: var(--card-accent, var(--text-dim));
       letter-spacing: 0.1em;
       text-transform: uppercase;
@@ -1119,7 +1119,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       top: 10px;
       right: 10px;
       font-family: var(--font-mono);
-      font-size: 9px;
+      font-size: var(--fs-sm);
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--text-dim);
@@ -1164,7 +1164,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       justify-content: center;
       background: var(--bg);
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: var(--fs-sm);
       color: var(--text-dim);
       letter-spacing: 0.1em;
       pointer-events: none;
@@ -1192,7 +1192,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
     #wf-bar .wf-label {{
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: var(--fs-sm);
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--text-dim);
@@ -1200,7 +1200,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     }}
     #wf-bar .wf-filename {{
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: var(--fs-xs);
       color: var(--mt-accent);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -1218,7 +1218,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
       border-radius: 3px;
       padding: 4px 12px;
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: var(--fs-sm);
       letter-spacing: 0.05em;
       color: var(--text-dim);
       cursor: pointer;
@@ -1288,8 +1288,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
       .module-card {{ flex-direction: row; align-items: stretch; min-height: 76px; }}
       .module-card .card-tile {{ flex: 0 0 76px; width: 76px; height: auto; min-height: 76px; border-bottom: 0; border-right: 1px solid var(--border); }}
       .module-card .card-body {{ min-width: 0; justify-content: center; gap: 4px; padding: 10px 12px; }}
-      .module-card .card-name {{ font-size: 15px; }}
-      .module-card .card-descriptor {{ display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.35; }}
+      .module-card .card-name {{ font-size: var(--fs-base); }}
+      .module-card .card-descriptor {{ display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-sm); line-height: 1.35; }}
       .module-card .card-launch-hint {{ display: none; }}
     }}
     @media (hover: none) {{
@@ -1867,7 +1867,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         card.setAttribute('aria-hidden', 'true');
         card.innerHTML =
           '<div class="ghost-badge">' + t('soon') + '</div>' +
-          '<div class="card-tile no-img" style="font-size:22px;opacity:0.2">' + cs.logo + '</div>' +
+          '<div class="card-tile no-img" style="font-size:var(--fs-xl);opacity:0.2">' + cs.logo + '</div>' +
           '<div class="card-body">' +
             '<div class="card-header-row">' +
               '<div class="card-logo" style="color:var(--text-dim);background:var(--surface-3)">' + cs.logo + '</div>' +
@@ -1959,7 +1959,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
             var back = doc.createElement('button');
             back.className = 'mt-back-injected';
             back.innerHTML = '<span class="mti-slot">' + window.mtbIcon('back') + '</span><span>Mission Tools</span>';
-            back.style.cssText = 'display:inline-flex;align-items:center;font-family:"Roboto Mono",monospace;font-size:12px;cursor:pointer;color:#C9A64A;'
+            back.style.cssText = 'display:inline-flex;align-items:center;font-family:"Roboto Mono",monospace;font-size:var(--fs-sm);cursor:pointer;color:#C9A64A;'
               + 'background:transparent;border:1px solid #C9A64A;border-radius:3px;padding:4px 10px;'
               + 'margin-right:12px;letter-spacing:.03em;min-height:44px;flex-shrink:0;';
             back.addEventListener('click', goHub);

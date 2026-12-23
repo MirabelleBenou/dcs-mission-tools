@@ -25,7 +25,7 @@ _JS = r"""
 (function () {
   const CSS = `
 .mtb-camp { display: inline-flex; align-items: center; gap: 5px; padding: 1px 6px; border-radius: 2px;
-  font: 600 11px var(--font-ui); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
+  font: 600 var(--fs-sm) var(--font-ui); letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;
   background: rgba(255,255,255,0.04); border: 1px solid currentColor; vertical-align: middle; }
 .mtb-camp::before { content: ''; flex: 0 0 auto; width: 7px; height: 7px; background: currentColor; }
 .mtb-camp-blue     { color: #7FB0DC; }

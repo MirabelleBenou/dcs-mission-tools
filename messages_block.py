@@ -60,7 +60,7 @@ _JS = r"""
   max-width: 440px; display: flex; gap: 10px; align-items: flex-start;
   background: var(--surface); color: var(--text); border: 1px solid var(--border);
   border-left: 4px solid var(--mtb-c, var(--accent)); border-radius: 4px;
-  padding: 10px 14px; font-size: 13px; line-height: 1.45; box-shadow: 0 4px 20px rgba(0,0,0,.5);
+  padding: 10px 14px; font-size: var(--fs-md); line-height: 1.45; box-shadow: 0 4px 20px rgba(0,0,0,.5);
   opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
 #mtb-toast.show { opacity: 1; transform: none; }
 #mtb-toast.success { --mtb-c: var(--success); }
@@ -72,7 +72,7 @@ _JS = r"""
 /* ── erreur au champ ── */
 .mtb-field-err { border-color: var(--error) !important; }
 .mtb-field-msg { display: flex; gap: 6px; align-items: flex-start; margin-top: 4px; color: var(--error);
-  font-size: 12px; line-height: 1.35; }
+  font-size: var(--fs-sm); line-height: 1.35; }
 .mtb-field-msg .mtb-ico { display: flex; flex: 0 0 auto; padding-top: 1px; }
 /* ── focus au clavier : une règle pour toute la suite ── */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -82,15 +82,15 @@ _JS = r"""
 #mtb-modal.open { display: flex; }
 #mtb-modal .mtb-box { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent);
   border-radius: 4px; width: 100%; max-width: 460px; padding: 20px 22px 16px; box-shadow: 0 8px 32px rgba(0,0,0,.6); }
-#mtb-modal h2 { font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 10px; }
-#mtb-modal p { font-size: 13px; line-height: 1.55; color: var(--text-2); margin: 0 0 6px; overflow-wrap: anywhere; }
+#mtb-modal h2 { font-size: var(--fs-base); font-weight: 600; color: var(--text); margin: 0 0 10px; }
+#mtb-modal p { font-size: var(--fs-md); line-height: 1.55; color: var(--text-2); margin: 0 0 6px; overflow-wrap: anywhere; }
 #mtb-modal .mtb-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-#mtb-modal button { min-height: 44px; padding: 0 18px; border-radius: 4px; font: inherit; font-size: 13px; cursor: pointer; }
+#mtb-modal button { min-height: 44px; padding: 0 18px; border-radius: 4px; font: inherit; font-size: var(--fs-md); cursor: pointer; }
 #mtb-modal .mtb-cancel { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
 #mtb-modal .mtb-ok { background: var(--accent); color: #111; border: 1px solid var(--accent); font-weight: 600; }
 #mtb-modal button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ── bandeau ── */
-.mtb-banner { display: flex; align-items: center; gap: 10px; padding: 6px 20px; font-size: 12px; line-height: 1.4; flex-shrink: 0; }
+.mtb-banner { display: flex; align-items: center; gap: 10px; padding: 6px 20px; font-size: var(--fs-sm); line-height: 1.4; flex-shrink: 0; }
 .mtb-banner.warn { background: #2A2200; border-bottom: 1px solid #5A4400; color: #FFD54F; }
 .mtb-banner.info { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--text); }
 /* ── sablier ── */
@@ -99,7 +99,7 @@ _JS = r"""
 #mtb-spinner .mtb-sbox { background: var(--surface); border: 1px solid var(--accent); border-radius: 10px; padding: 32px 48px; text-align: center; }
 #mtb-spinner .mtb-anim { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: mtbspin .8s linear infinite; margin: 0 auto 16px; }
 @keyframes mtbspin { to { transform: rotate(360deg); } }
-#mtb-spinner .mtb-smsg { color: var(--text-dim); font-size: 13px; }
+#mtb-spinner .mtb-smsg { color: var(--text-dim); font-size: var(--fs-md); }
 /* ── repli : un seul signe pour la suite ── */
 .mtb-chev { display: inline-block; flex: 0 0 auto; width: 0; height: 0; margin: 0 2px;
   border-left: 7px solid var(--accent); border-top: 5px solid transparent; border-bottom: 5px solid transparent;
@@ -114,7 +114,7 @@ details[open] > summary > .mtb-chev { transform: rotate(90deg); }
   border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
 .mtb-menu[hidden] { display: none; }
 .mtb-menu > button { all: unset; box-sizing: border-box; min-height: 44px; padding: 0 14px; display: flex;
-  align-items: center; color: var(--text); font-size: 13px; cursor: pointer; }
+  align-items: center; color: var(--text); font-size: var(--fs-md); cursor: pointer; }
 .mtb-menu > button + button { border-top: 1px solid var(--border); }
 .mtb-menu > button:hover, .mtb-menu > button:focus-visible { background: var(--surface-2, rgba(255,255,255,.04)); }
 .mtb-menu > button:disabled { opacity: .4; cursor: default; }

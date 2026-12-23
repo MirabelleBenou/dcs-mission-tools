@@ -72,13 +72,13 @@ _JS = r"""
     padding: 6px 10px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30; }
   #mph-chips > button { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; box-sizing: border-box; width: auto; min-width: 0;
     min-height: 44px; margin: 0; padding: 0 12px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px;
-    color: var(--text); font: inherit; font-size: 13px; line-height: 1.2; text-align: left; white-space: nowrap; cursor: pointer; }
+    color: var(--text); font: inherit; font-size: var(--fs-md); line-height: 1.2; text-align: left; white-space: nowrap; cursor: pointer; }
   #mph-chips > button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-text, var(--accent)); }
   #mph-chips .mph-n { display: inline; color: var(--text-dim); }
   #mph-chips .mph-n.on { color: var(--accent); }
-  #mph-chips > .display-count, #mph-chips > #filter-count { margin: 0 0 0 auto; padding: 0; border: 0; font-size: 12px; white-space: nowrap; }
+  #mph-chips > .display-count, #mph-chips > #filter-count { margin: 0 0 0 auto; padding: 0; border: 0; font-size: var(--fs-sm); white-space: nowrap; }
   #mph-chips > #le-tabs { display: flex; position: static; flex: 0 1 auto; gap: 4px; margin: 0; padding: 0; border: 0; background: none; }
-  #mph-chips > #le-tabs .le-tab { flex: 0 0 auto; min-height: 44px; padding: 0 12px; font-size: 13px; }
+  #mph-chips > #le-tabs .le-tab { flex: 0 0 auto; min-height: 44px; padding: 0 12px; font-size: var(--fs-md); }
   [data-mph-fold]:not([data-mph-open]) { display: none !important; }
 
   /* ── barre du bas : compteur · ⋯ · Sauvegarder, une rangée de 60 px au plus ── */
@@ -87,13 +87,13 @@ _JS = r"""
   #modifications-bar > .mtb-menu-wrap:not(.mph-more), #modifications-bar > #btn-save-note { display: none; }
   #modifications-bar > .mph-more { display: inline-block; flex: 0 0 auto; }
   #modifications-bar > #btn-save { flex: 0 0 auto; margin-left: auto; min-height: 44px; white-space: nowrap; }
-  .mph-more-btn { box-sizing: border-box; width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: 20px; line-height: 1; text-align: center; }
+  .mph-more-btn { box-sizing: border-box; width: 44px; min-width: 44px; min-height: 44px; padding: 0; font-size: var(--fs-lg); line-height: 1; text-align: center; }
   .mph-more-btn::after { content: none; }
   .mph-more .mtb-menu { min-width: 260px; }
   .mph-more .mtb-menu > hr { flex: 0 0 auto; margin: 0; border: 0; border-top: 1px solid var(--border); }
 
   /* ── « Tout cocher » : la case de l'en-tête du tableau (caché au palier compact) passe en tête de la barre d'information, avec son libellé ── */
-  .mph-checkall { display: flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding-right: 12px; color: var(--text-dim); font-size: 13px; cursor: pointer; }
+  .mph-checkall { display: flex; flex: 0 0 auto; align-items: center; min-height: 44px; padding-right: 12px; color: var(--text-dim); font-size: var(--fs-md); cursor: pointer; }
 }
 
 /* ── cases à cocher (I2) : au doigt (pointer: coarse) ou au palier compact, une zone de 44 × 44 et la case dessinée au centre, à 24 px ;
