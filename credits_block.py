@@ -83,7 +83,7 @@ _JS = r"""
 }
 `;
   const texts = () => TEXTS[document.documentElement.lang === 'en' ? 'en' : 'fr'];
-  let pop = null, opener = null;
+  let pop = null, opener = null, at = null;  /* at : la place du « i » à l'ouverture */
 
   window.mtcButton = function (kind) {
     try {
@@ -131,6 +131,7 @@ _JS = r"""
     b.setAttribute('aria-expanded', 'true');
     if (el.showPopover) el.showPopover();
     place(b, art);
+    at = b.getBoundingClientRect();
   }
 
   function listen() {
@@ -152,7 +153,12 @@ _JS = r"""
       close(true);
     }, true);
     window.addEventListener('resize', () => close(false));
-    document.addEventListener('scroll', e => { if (pop && e.target !== pop && !pop.contains(e.target)) close(false); }, true);
+    /* Seul un défilement qui déplace le « i » ferme la bulle : ni le sien, ni celui d'avant le clic, dont l'évènement arrive après. */
+    document.addEventListener('scroll', () => {
+      if (!pop) return;
+      const r = opener.getBoundingClientRect();
+      if (Math.abs(r.top - at.top) > 1 || Math.abs(r.left - at.left) > 1) close(false);
+    }, true);
     new MutationObserver(() => {
       close(false);
       const title = texts().title;
