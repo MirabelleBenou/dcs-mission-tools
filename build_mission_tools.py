@@ -30,6 +30,7 @@ from messages_block import build_block as build_messages_block, BLOCK_BEGIN as M
 from mobile_block import build_block as build_mobile_block, BLOCK_BEGIN as MOBILE_BEGIN, BLOCK_END as MOBILE_END
 from brand_block import build_block as build_brand_block, BLOCK_BEGIN as BRAND_BEGIN, BLOCK_END as BRAND_END
 from camp_block import build_block as build_camp_block, BLOCK_BEGIN as CAMP_BEGIN, BLOCK_END as CAMP_END
+from credits_block import build_block as build_credits_block, BLOCK_BEGIN as CREDITS_BEGIN, BLOCK_END as CREDITS_END
 from travail_block import build_block as build_travail_block, BLOCK_BEGIN as TRAVAIL_BEGIN, BLOCK_END as TRAVAIL_END
 from icones_block import build_block as build_icones_block, BLOCK_BEGIN as ICONES_BEGIN, BLOCK_END as ICONES_END
 from parser_block import build_block as build_parser_block, BLOCK_BEGIN as PARSER_BEGIN, BLOCK_END as PARSER_END
@@ -38,7 +39,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '2.4.0'
-DEV_BUILD   = 6   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 7   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -398,6 +399,33 @@ def check_brand_block():
             print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
             sys.exit(1)
         print(f'  [OK] Bloc de la marque identique à brand_block.py ({mod["src"]})')
+
+
+def check_credits_text(text, label):
+    """Le bloc des crédits (credits_block.build_block()) doit figurer exactement une fois, tel quel, dans `text`.
+    Rend le message d'erreur, ou None."""
+    block = build_credits_block()
+    if text.count(block) != 1 or text.count(CREDITS_BEGIN) != 1 or text.count(CREDITS_END) != 1:
+        return (f'Le bloc des crédits de {label} diffère de credits_block.py '
+                f'(attendu : une fois, à l\'identique)')
+    return None
+
+
+def check_credits_block():
+    """Garde d'identité : le bloc des crédits doit figurer exactement une fois, tel quel, dans chacun des quatre modules.
+    Sinon le build s'arrête avant toute écriture."""
+    for mod in MODULES:
+        try:
+            with open(os.path.join(SCRIPT_DIR, mod['src']), 'r', encoding='utf-8') as fh:
+                html = fh.read()
+        except OSError as exc:
+            print(f'  [ERREUR] Module illisible ({exc}) — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        err = check_credits_text(html, mod['src'])
+        if err:
+            print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+            sys.exit(1)
+        print(f'  [OK] Bloc des crédits identique à credits_block.py ({mod["src"]})')
 
 
 # Les modules qui portent le bloc de la pastille de camp (camp_block.py).
@@ -816,6 +844,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
     messages_block = build_messages_block()
     icones_block = build_icones_block()
+    credits_block = build_credits_block()
 
     return f'''<!DOCTYPE html>
 <html lang="fr">
@@ -1039,7 +1068,6 @@ def build_html(module_html_js, tile_uris, brand_uris):
       color: var(--text-dim);
       overflow-wrap: anywhere;
     }}
-    #credits a {{ color: inherit; text-decoration: underline; }}
     #credits .credits-signature {{
       text-align: center;
       font: 500 var(--fs-sm) var(--font-ui);
@@ -1049,7 +1077,6 @@ def build_html(module_html_js, tile_uris, brand_uris):
       margin: 0 0 10px;
     }}
     #credits .credits-signature img {{ vertical-align: -4px; margin-right: 8px; }}
-    #credits .credits-line + .credits-line {{ margin-top: 6px; }}
     .section-title {{
       font-family: var(--font-ui);
       font-size: var(--fs-md);
@@ -1368,7 +1395,6 @@ def build_html(module_html_js, tile_uris, brand_uris):
       .landing-inner {{ gap: 20px; }}
       #landing-insignia {{ width: 96px; height: 96px; }}
       #credits {{ margin-top: 4px; }}
-      #credits a {{ display: inline-block; min-width: 44px; min-height: 44px; line-height: 44px; text-align: center; }}
       /* Accueil compact : chaque outil (et chaque carte de la feuille de route) est une ligne — la vignette à gauche (76 px), puis le
          sigle et le nom, et la description sur deux lignes au plus ; l'indice de lancement ne s'affiche pas. */
       #cards-grid, #ghost-grid {{ grid-template-columns: 1fr; gap: 8px; }}
@@ -1426,9 +1452,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         </div>
 
         <div id="credits">
-          <div class="credits-signature"><img src="{brand_picto}" alt="" width="18" height="18">Squadron Ready Room family</div>
-          <div class="credits-line"><span data-i18n="credits.based">D'après Mission Tools, de MirabelleBenou et de l'escadre virtuelle 4th VEAW — </span><a href="https://github.com/MirabelleBenou/dcs-mission-tools" target="_blank" rel="noopener">github.com/MirabelleBenou/dcs-mission-tools</a> · <a href="https://github.com/MirabelleBenou/dcs-mission-tools/blob/main/LICENSE" target="_blank" rel="noopener">AGPL-3.0-or-later</a></div>
-          <div class="credits-line"><span data-i18n="credits.data1">Données des appareils : </span><a href="https://github.com/pydcs/dcs" target="_blank" rel="noopener">pydcs</a><span data-i18n="credits.data2"> (LGPL-3.0-or-later) · vues de face : Goldwolf, DCS Reference Guide, avec son autorisation</span></div>{version_credits_line()}
+          <div class="credits-signature" data-mtc><img src="{brand_picto}" alt="" width="18" height="18">Squadron Ready Room family</div>{version_credits_line()}
         </div>
       </div>
     </div>
@@ -1461,6 +1485,9 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
   <script>
 {icones_block}</script>
+
+  <script>
+{credits_block}</script>
 
   <script>
     /* ═══════════════════════════════════════════
@@ -1497,10 +1524,6 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'desc.gu': 'Remplacement de véhicules terrestres dans les missions .miz DCS.',
         'desc.wx': 'Édition des conditions météo dans les missions .miz DCS.',
         'desc.le': "Application en masse des emports et livrées d\'appareils (IA ou joueurs).",
-        /* Crédits */
-        'credits.based': "D'après Mission Tools, de MirabelleBenou et de l'escadre virtuelle 4th VEAW — ",
-        'credits.data1': 'Données des appareils : ',
-        'credits.data2': ' (LGPL-3.0-or-later) · vues de face : Goldwolf, DCS Reference Guide, avec son autorisation',
 
         /* Fichier de travail */
         'wf.label': 'Fichier de travail',
@@ -1554,10 +1577,6 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'desc.gu': 'Ground vehicle replacement in DCS .miz missions.',
         'desc.wx': 'Weather conditions editor for DCS .miz missions.',
         'desc.le': 'Bulk-apply aircraft loadouts and liveries (AI or player).',
-        /* Credits */
-        'credits.based': 'Based on Mission Tools by MirabelleBenou and the 4th VEAW virtual wing — ',
-        'credits.data1': 'Aircraft data: ',
-        'credits.data2': ' (LGPL-3.0-or-later) · front views: Goldwolf, DCS Reference Guide, used with permission',
 
         /* Working file */
         'wf.label': 'Working file',
@@ -2414,6 +2433,7 @@ def main():
     check_messages_block()
     check_mobile_block()
     check_brand_block()
+    check_credits_block()
     check_parser_block()
     check_pays_block()
     check_shell_only_block()
@@ -2438,6 +2458,11 @@ def main():
         print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
         sys.exit(1)
     print('  [OK] Bloc des icônes identique à icones_block.py (shell construit)')
+    err = check_credits_text(html.replace(module_html_js, '', 1), 'le shell construit')
+    if err:
+        print(f'  [ERREUR] {err} — build arrêté', file=sys.stderr)
+        sys.exit(1)
+    print('  [OK] Bloc des crédits identique à credits_block.py (shell construit)')
     start = html.find(module_html_js)
     err = check_paliers_text(html, f'{OUT_FILE} (le shell construit)', (start, start + len(module_html_js)))
     if err:
