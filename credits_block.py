@@ -10,7 +10,7 @@ français et en anglais, lus d'après document.documentElement.lang : une seule 
     display: flex, sur une ligne.
 La bulle (role="dialog", non modale) n'existe qu'ouverte : elle suit son « i » dans le document (ses liens viennent au Tab juste
 après lui), dans la couche du dessus du navigateur (popover), qu'aucun parent ne coupe. Elle se ferme par le « i », Échap (le
-focus revient au « i »), un clic ailleurs, un redimensionnement, un défilement de la page et un changement de langue.
+focus revient au « i »), un clic ou le focus ailleurs, un redimensionnement, un défilement de la page et un changement de langue.
 Un seul point d'entrée public :
   - window.mtcButton(kind)   rend la chaîne HTML d'un « i » ; kind vaut 'art' (la ligne du dessin seule, au-dessous d'abord) ou
                              toute autre valeur (les cinq lignes, au-dessus d'abord).
@@ -124,6 +124,7 @@ _JS = r"""
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-labelledby', 'mtc-title');
     el.setAttribute('popover', 'manual');
+    el.tabIndex = -1;  /* un clic dans la bulle y laisse le focus, sans le rendre à une fenêtre autour (le composeur) */
     el.innerHTML = '<div class="mtc-t" id="mtc-title">' + x.title + '</div>' + x[art ? 'art' : 'all'].map(l => '<p>' + l + '</p>').join('');
     b.after(el);
     pop = el;
@@ -152,6 +153,8 @@ _JS = r"""
       e.stopImmediatePropagation();
       close(true);
     }, true);
+    /* Le focus part ailleurs : la bulle se ferme, sans le reprendre. */
+    document.addEventListener('focusin', e => { if (pop && !pop.contains(e.target) && e.target !== opener) close(false); }, true);
     window.addEventListener('resize', () => close(false));
     /* Seul un défilement qui déplace le « i » ferme la bulle : ni le sien, ni celui d'avant le clic, dont l'évènement arrive après. */
     document.addEventListener('scroll', () => {

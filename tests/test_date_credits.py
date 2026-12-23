@@ -120,6 +120,36 @@ def test_language_change_rewrites_a_modified_date_and_keeps_a_refused_one(suite)
     without_error(s)
 
 
+def test_a_refused_date_that_the_new_language_reads_is_accepted(suite):
+    s = suite
+    open_wx(s)
+    language(s)
+    s.type_in('#f-date', '15/06/1987')
+    assert marked(s, '#f-date') and s.counter().startswith('0 ')
+    language(s)
+    assert s.value('#f-date') == '15/06/1987' and not marked(s, '#f-date')
+    assert s.frame.locator('.mtb-field-msg').count() == 0
+    assert s.counter().startswith('1 ') and s.frame.locator('#rb-date').is_visible()
+    assert 'modified' in s.frame.locator('#f-date').get_attribute('class')
+    s.leave()
+    assert date_of(s.save_home()) == (1987, 6, 15)
+    without_error(s)
+
+
+def test_the_year_zero_is_refused(suite):
+    s = suite
+    open_wx(s)
+    for text in ('01/01/0000', '01010000'):
+        s.type_in('#f-date', text)
+        assert marked(s, '#f-date') and s.value('#f-date') == text
+    language(s)
+    for text in ('0000-01-01', '00000101'):
+        s.type_in('#f-date', text)
+        assert marked(s, '#f-date') and s.value('#f-date') == text
+    assert s.counter().startswith('0 ')
+    without_error(s)
+
+
 def test_opening_the_weather_editor_and_changing_language_modifies_nothing(suite):
     s = suite
     open_wx(s)
@@ -190,7 +220,13 @@ def test_credits_bubble_on_the_home_screen_and_in_a_tool(browser, tmp_path):
         s.open('wx', mission=False)
         text = bubble_by_keyboard(s.frame, s.page.keyboard, s.frame.locator('.mtb-signature .mtc-i'))
         assert 'D\'après Mission Tools' in text and 'Lucide (ISC)' in text  # la page de test ouvre les outils en français
-        assert s.frame.locator('#file-input').evaluate('f => f.files.length') == 0
+        # Un clic sur le « i » puis dans la bulle n'ouvre pas le choix d'un fichier
+        choosers = []
+        s.page.on('filechooser', lambda chooser: choosers.append(chooser))
+        s.frame.locator('.mtb-signature .mtc-i').click()
+        s.frame.locator('.mtc-pop .mtc-t').click()
+        s.page.wait_for_timeout(300)
+        assert choosers == [] and s.frame.locator('.mtc-pop').count() == 1
         without_error(s)
     finally:
         s.close()
@@ -234,9 +270,37 @@ def test_refused_frequencies_survive_a_language_change(suite):
         assert [v for v, _ in after] == ['999', '-5'] and expected in after[0][1]
         assert after[1][1] != '' and (after[1][1] == before[1][1]) == (expected == 'hors bande')
     language(s)
+    s.page.wait_for_function("CURRENT_LANG === 'en'")  # le shell suit par l'évènement storage, un instant après l'outil
     s.back()
     assert s.answer('.mtb-cancel') == 'Leave without these 2 values?'
     # La première frappe retire toujours la marque
     fields.nth(0).fill('124')
     assert s.frame.locator('.freq-input.mtb-field-err').count() == 1
+    without_error(s)
+
+
+def test_the_modified_only_filter_keeps_a_refused_frequency_on_language_change(suite):
+    s = suite
+    s.open('cp')
+    cards = s.frame.locator('.type-card')
+    first, second = (cards.nth(i).get_attribute('data-type') for i in (0, 2))
+
+    def field(card, i):
+        return s.frame.locator(f'.type-card[data-type="{card}"] .freq-input').nth(i)
+
+    for card in (first, second):
+        new = f"{float(field(card, 0).input_value()) + 0.5:.3f}"
+        field(card, 0).fill(new)
+        field(card, 0).press('Tab')
+    s.frame.locator('#filter-modified').check()
+    field(first, 1).fill('999')
+    field(first, 1).press('Tab')
+    # Le type refusé n'a plus de modification
+    s.frame.locator(f'.type-card[data-type="{first}"] .btn-undo-cell:visible').first.click()
+    language(s)
+    assert field(first, 1).input_value() == '999' and field(first, 1).get_attribute('aria-invalid') == 'true'
+    # Le rendu suivant ne garde pas l'exception
+    s.frame.locator('#filter-modified').uncheck()
+    s.frame.locator('#filter-modified').check()
+    assert s.frame.locator(f'.type-card[data-type="{first}"]').count() == 0
     without_error(s)

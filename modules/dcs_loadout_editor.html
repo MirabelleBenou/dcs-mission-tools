@@ -18461,6 +18461,7 @@ function tbmScrolled(e) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-labelledby', 'mtc-title');
     el.setAttribute('popover', 'manual');
+    el.tabIndex = -1;  /* un clic dans la bulle y laisse le focus, sans le rendre à une fenêtre autour (le composeur) */
     el.innerHTML = '<div class="mtc-t" id="mtc-title">' + x.title + '</div>' + x[art ? 'art' : 'all'].map(l => '<p>' + l + '</p>').join('');
     b.after(el);
     pop = el;
@@ -18489,6 +18490,8 @@ function tbmScrolled(e) {
       e.stopImmediatePropagation();
       close(true);
     }, true);
+    /* Le focus part ailleurs : la bulle se ferme, sans le reprendre. */
+    document.addEventListener('focusin', e => { if (pop && !pop.contains(e.target) && e.target !== opener) close(false); }, true);
     window.addEventListener('resize', () => close(false));
     /* Seul un défilement qui déplace le « i » ferme la bulle : ni le sien, ni celui d'avant le clic, dont l'évènement arrive après. */
     document.addEventListener('scroll', () => {

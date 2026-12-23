@@ -2713,11 +2713,14 @@ function filterTypeCheckboxes() {
   updateVisibleCount();
 }
 
+// Les types qui portent un champ refusé, le temps du rendu d'un changement de langue (renderCardsKeepingRefused)
+const KEPT_TYPES = new Set();
+
 function isTypeViewVisible(view) {
   const f = UI_STATE.filters;
   if (f.coalition && view.coalition !== f.coalition)        return false;
   if (f.category  && view.category  !== f.category)         return false;
-  if (f.modifiedOnly && !typeHasEdits(view.type))            return false;
+  if (f.modifiedOnly && !typeHasEdits(view.type) && !KEPT_TYPES.has(view.type)) return false;
   if (f.hiddenTypes.has(view.type))                          return false;
   if (!searchMatchesType(view, f.search)) return false;
   return true;
@@ -2797,7 +2800,8 @@ function renderCardsKeepingRefused() {
       afterRow: msg.previousElementSibling === input.parentNode, focused: document.activeElement === input });
   });
   held.forEach(function(h) { h.msg.remove(); h.input.remove(); });  // hors d'atteinte de l'effacement des marques de renderCards
-  renderCards();
+  held.forEach(function(h) { KEPT_TYPES.add(h.type); });  // « Modifiés uniquement » ne fait pas disparaître leur carte
+  try { renderCards(); } finally { KEPT_TYPES.clear(); }
   const cards = Array.from(document.querySelectorAll('#cards-list .type-card'));
   held.forEach(function(h) {
     const card = cards.find(function(c) { return c.dataset.type === h.type; });
@@ -5054,6 +5058,7 @@ function tbmScrolled(e) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-labelledby', 'mtc-title');
     el.setAttribute('popover', 'manual');
+    el.tabIndex = -1;  /* un clic dans la bulle y laisse le focus, sans le rendre à une fenêtre autour (le composeur) */
     el.innerHTML = '<div class="mtc-t" id="mtc-title">' + x.title + '</div>' + x[art ? 'art' : 'all'].map(l => '<p>' + l + '</p>').join('');
     b.after(el);
     pop = el;
@@ -5082,6 +5087,8 @@ function tbmScrolled(e) {
       e.stopImmediatePropagation();
       close(true);
     }, true);
+    /* Le focus part ailleurs : la bulle se ferme, sans le reprendre. */
+    document.addEventListener('focusin', e => { if (pop && !pop.contains(e.target) && e.target !== opener) close(false); }, true);
     window.addEventListener('resize', () => close(false));
     /* Seul un défilement qui déplace le « i » ferme la bulle : ni le sien, ni celui d'avant le clic, dont l'évènement arrive après. */
     document.addEventListener('scroll', () => {

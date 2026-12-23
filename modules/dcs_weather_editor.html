@@ -1402,11 +1402,15 @@ function restoreEditable(snap) {
     if (id === 'preset-trigger') el.classList.toggle('modified', c.modified);
     el.classList.toggle('hidden', c.hidden);
   });
-  // La date se réécrit dans la forme de la nouvelle langue ; une saisie refusée reste telle que tapée
+  // La date se réécrit dans la forme de la nouvelle langue. Une saisie refusée se relit dans cette langue : lisible, elle est
+  // acceptée comme si elle venait d'être tapée ; sinon elle reste telle quelle, marquée.
   const dateEl = document.getElementById('f-date');
   if (!dateEl.classList.contains('mtb-field-err')) {
     const iso = 'date' in UI_STATE.edits ? UI_STATE.edits.date : originalOf('date');
     if (iso) dateEl.value = dateShow(iso);
+  } else if (dateRead(dateEl.value) !== null) {
+    mtbFieldClear(dateEl);
+    dateEl.onchange();
   }
   // Valeurs dérivées de ce qui est montré, dans la langue courante
   ['ground', '2000', '8000'].forEach(lv => {
@@ -1824,7 +1828,7 @@ function dateRead(text) {
   const m = fr
     ? /^(\d{1,2})[\/\-. ](\d{1,2})[\/\-. ](\d{4})$/.exec(s) || /^(\d\d)(\d\d)(\d{4})$/.exec(s)
     : /^(\d{4})[\/\-. ](\d{1,2})[\/\-. ](\d{1,2})$/.exec(s) || /^(\d{4})(\d\d)(\d\d)$/.exec(s);
-  if (!m) return null;
+  if (!m || Number(m[fr ? 3 : 1]) === 0) return null;  // pas d'année 0000, comme le champ de date du navigateur
   const y = m[fr ? 3 : 1], mo = Number(m[2]), d = Number(m[fr ? 1 : 3]);
   const date = new Date(2000, 0, 1);
   date.setFullYear(Number(y), mo - 1, d);  // un jour ou un mois qui déborde change le mois : la date n'existe pas
@@ -4254,6 +4258,7 @@ function tbmScrolled(e) {
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-labelledby', 'mtc-title');
     el.setAttribute('popover', 'manual');
+    el.tabIndex = -1;  /* un clic dans la bulle y laisse le focus, sans le rendre à une fenêtre autour (le composeur) */
     el.innerHTML = '<div class="mtc-t" id="mtc-title">' + x.title + '</div>' + x[art ? 'art' : 'all'].map(l => '<p>' + l + '</p>').join('');
     b.after(el);
     pop = el;
@@ -4282,6 +4287,8 @@ function tbmScrolled(e) {
       e.stopImmediatePropagation();
       close(true);
     }, true);
+    /* Le focus part ailleurs : la bulle se ferme, sans le reprendre. */
+    document.addEventListener('focusin', e => { if (pop && !pop.contains(e.target) && e.target !== opener) close(false); }, true);
     window.addEventListener('resize', () => close(false));
     /* Seul un défilement qui déplace le « i » ferme la bulle : ni le sien, ni celui d'avant le clic, dont l'évènement arrive après. */
     document.addEventListener('scroll', () => {
