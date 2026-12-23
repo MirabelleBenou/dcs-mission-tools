@@ -44,6 +44,12 @@ The version shows once, at the bottom of the home screen: a released file shows 
 - On a touch screen, check boxes are drawn larger inside a 44 px touch area; a click or tap anywhere on a unit's row ticks it.
 - Undo all in the Loadout Editor keeps the mark on a refused setting; a field's error message follows a change of language.
 
+**Design review, part 5: type**
+- Titles, labels, buttons and messages are set in Oswald, data in Roboto Mono; both are embedded, so the suite looks the same on every device.
+- No text is smaller than 12 px, and the whole suite uses a single scale of seven sizes; the tool's name stands out in its header.
+- The unit families of the Ground Unit Swapper are easier to read, Artillery, Radar and Unknown above all.
+- Placeholder texts are grey, no longer in italics.
+
 ## MT-V2.4.0 — 2026-12-09
 
 **Loadout Editor: stores by category**
