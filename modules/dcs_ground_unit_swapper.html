@@ -616,6 +616,7 @@
     /* ── Palier intermédiaire : Famille (en-tête et cellules) est masquée — son filtre la donne — et le groupe, l'unité et le type
        actuel passent à la ligne au lieu d'être coupés ; Coalition (la pastille de camp) reste à tous les paliers (I7) ───────── */
     @media (min-width: 720px) and (max-width: 1023px), (orientation: portrait) and (min-width: 720px) and (max-width: 1079px) {
+      td.readonly, td.td-type { font-size: var(--fs-xs); }
       #units-table th:nth-child(4),
       #units-table td:nth-child(4) { display: none; }
       #units-table td.readonly { min-width: 70px; white-space: normal; overflow-wrap: anywhere; }
