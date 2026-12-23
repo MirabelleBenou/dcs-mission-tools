@@ -1301,7 +1301,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     }}
     #wf-bar .wf-filename.empty {{ color: var(--text-dim); }}
     #wf-recap {{ font-family: var(--font-ui); font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.35; }}
-    #wf-recap:empty {{ display: none; }}
+    #wf-recap:empty {{ margin-top: -2px; }}   /* vide, il reste rendu (sa première annonce est lue) sans prendre de place */
     #wf-recap b {{ color: var(--mt-accent); font-weight: 600; }}
     #wf-bar > .wf-btn, #wf-btn-more {{
       display: inline-flex;
@@ -1508,11 +1508,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'wf.load':  'Charger .miz',
         'wf.clear': 'Vider',
 
-        /* Retour à l'accueil avec des modifications non sauvegardées */
-
-        /* Réouverture d'un outil modifié dont le fichier de travail a changé */
-
-        /* Fichier refusé (pas un .miz) ; nom du bouton de langue pour les lecteurs d'écran */
+        /* Barre du fichier de travail et sauvegarde de la mission */
         'wf.save': 'Sauvegarder',
         'wf.revert': "Revenir à la mission d'origine",
         'wf.more': 'Plus d’actions',
@@ -1524,6 +1520,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'wf.saved.other': '{{file}} sauvegardé — {{n}} modifications ({{recap}})',
         'wf.saveError': "La sauvegarde a échoué : rien n'a été téléchargé, vos modifications sont gardées.",
         'spinner.save': 'Préparation du fichier…',
+        /* Questions avant de perdre des modifications à sauvegarder */
         'confirm.lost.one': '{{n}} modification non sauvegardée sera perdue.',
         'confirm.lost.other': '{{n}} modifications non sauvegardées seront perdues.',
         'confirm.lost.cancel': 'Garder',
@@ -1533,12 +1530,14 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'confirm.clear.ok': 'Vider',
         'confirm.revert.title': "Revenir à la mission d'origine ?",
         'confirm.revert.ok': 'Revenir',
+        /* Départ d'un outil avec une saisie refusée */
         'confirm.refused.title.one': 'Quitter sans cette valeur ?',
         'confirm.refused.title.other': 'Quitter sans ces {{n}} valeurs ?',
         'confirm.refused.text': '{{reason}} Vos autres modifications sont gardées dans la mission.',
         'confirm.refused.ok.one': 'Quitter sans elle',
         'confirm.refused.ok.other': 'Quitter sans elles',
         'confirm.refused.cancel': 'Rester',
+        /* Fichier refusé (pas un .miz) ; nom du bouton de langue pour les lecteurs d'écran */
         'wf.notMiz': "Ce fichier n'est pas une mission DCS lisible (.miz). Choisissez un fichier enregistré par l'éditeur de mission.",
         'lang.aria': "Changer la langue",
       }},
@@ -1566,11 +1565,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'wf.load':  'Load .miz',
         'wf.clear': 'Clear',
 
-        /* Back to the home screen with unsaved changes */
-
-        /* Reopening a modified tool whose working file has changed */
-
-        /* Refused file (not a .miz); language button name for screen readers */
+        /* Working file bar and mission save */
         'wf.save': 'Save',
         'wf.revert': 'Back to the original mission',
         'wf.more': 'More actions',
@@ -1582,6 +1577,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'wf.saved.other': '{{file}} saved — {{n}} changes ({{recap}})',
         'wf.saveError': 'Saving failed: nothing was downloaded, your changes are kept.',
         'spinner.save': 'Preparing the file…',
+        /* Questions before losing changes to save */
         'confirm.lost.one': '{{n}} unsaved change will be lost.',
         'confirm.lost.other': '{{n}} unsaved changes will be lost.',
         'confirm.lost.cancel': 'Keep',
@@ -1591,12 +1587,14 @@ def build_html(module_html_js, tile_uris, brand_uris):
         'confirm.clear.ok': 'Clear',
         'confirm.revert.title': 'Back to the original mission?',
         'confirm.revert.ok': 'Go back',
+        /* Leaving a tool with a refused entry */
         'confirm.refused.title.one': 'Leave without this value?',
         'confirm.refused.title.other': 'Leave without these {{n}} values?',
         'confirm.refused.text': '{{reason}} Your other changes are kept in the mission.',
         'confirm.refused.ok.one': 'Leave without it',
         'confirm.refused.ok.other': 'Leave without them',
         'confirm.refused.cancel': 'Stay',
+        /* Refused file (not a .miz); language button name for screen readers */
         'wf.notMiz': "This file is not a readable DCS mission (.miz). Pick a file saved by the Mission Editor.",
         'lang.aria': "Change language",
       }}
@@ -1792,6 +1790,8 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
     /* ── Ce que les outils appellent (bloc « mission de travail », travail_block.py) ── */
     window.MT_SHELL = {{
+      /* La mission de travail du moment, à comparer à l'identique : elle change à chaque changement de mission. */
+      stamp: function() {{ return mission; }},
       /* total : les modifications à sauvegarder de tous les outils, plus celles en cours dans `id` (sans double compte) ;
          inMission : celles déjà dans la mission ; note : le texte qui le dit, dans la langue courante. */
       state: function(id) {{
@@ -1940,8 +1940,13 @@ def build_html(module_html_js, tile_uris, brand_uris):
       }});
     }}
 
+    /* Une question ouverte depuis le menu ⋯ et refusée rend le focus à son bouton (le menu, refermé, ne peut pas le reprendre). */
+    function focusWfMore() {{
+      if (!document.getElementById('wf-more').hidden) document.getElementById('wf-btn-more').focus();
+    }}
+
     async function clearWorkingFile() {{
-      if (!(await confirmLost('clear'))) return;
+      if (!(await confirmLost('clear'))) {{ focusWfMore(); return; }}
       origin = mission = null;
       forgetToSave();
       openTools().forEach(function(tool) {{ tool.close(); }});
@@ -1949,7 +1954,7 @@ def build_html(module_html_js, tile_uris, brand_uris):
     }}
 
     async function revertToOrigin() {{
-      if (!(await confirmLost('revert'))) return;
+      if (!(await confirmLost('revert'))) {{ focusWfMore(); return; }}
       mission = {{ name: origin.name, bytes: origin.bytes }};
       forgetToSave();
       updateWfBar();
@@ -2226,17 +2231,23 @@ def build_html(module_html_js, tile_uris, brand_uris):
     async function leaveTool() {{
       const tool = toolOf(activeModule);
       if (!tool) return true;
-      if (downloading) return false;
+      if (downloading || tool.busy()) return false;   // ni sous un téléchargement, ni pendant une lecture
       const iframe = iframes[activeModule];
       const doc = iframe.contentDocument;
+      /* Une question de l'outil est ouverte : le départ vaut son bouton qui renonce, et on reste. */
+      const asked = doc.querySelector('#mtb-modal.open .mtb-cancel');
+      if (asked) {{ asked.click(); return false; }}
       /* Une saisie pas encore validée (retour du navigateur) l'est avant de lire les refus et les modifications. */
       if (doc.activeElement && doc.activeElement !== doc.body) doc.activeElement.blur();
       const refused = tool.refused();
       if (refused.length) {{
         const n = refused.length;
+        const reason = /[.!?]$/.test(refused[0]) ? refused[0] : refused[0] + '.';
+        /* L'entrée de l'outil est remise avant la question : un second retour arrive ici, et vaut « Rester ». */
+        if (!onToolEntry()) pushToolEntry();
         const leave = await mtbConfirm({{
           title:  tn('confirm.refused.title', n),
-          text:   t('confirm.refused.text').replace('{{reason}}', function() {{ return refused[0]; }}),
+          text:   t('confirm.refused.text').replace('{{reason}}', function() {{ return reason; }}),
           ok:     tn('confirm.refused.ok', n),
           cancel: t('confirm.refused.cancel'),
           focus:  'cancel'
@@ -2269,10 +2280,15 @@ def build_html(module_html_js, tile_uris, brand_uris):
 
     /* « Mission Tools » (précédé du chevron) et le retour du navigateur : les modifications sont écrites (leaveTool), puis
        l'accueil, affiché une fois revenu sur l'entrée d'historique de l'accueil ; l'entrée de l'outil est consommée (le popstate
-       qu'il provoque est ignoré). Un second départ pendant le premier est ignoré. */
+       qu'il provoque est ignoré). Un second départ pendant le premier est ignoré ; si la question du shell est ouverte, il la
+       ferme comme « Rester ». */
     let leaving = false;
     async function goHub() {{
-      if (leaving) return;
+      if (leaving) {{
+        const stay = document.querySelector('#mtb-modal.open .mtb-cancel');
+        if (stay) stay.click();
+        return;
+      }}
       leaving = true;
       try {{
         let left = false;

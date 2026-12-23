@@ -863,11 +863,13 @@ SOFTWARE. */
 /* Écrire les modifications dans la mission de travail du shell, et demander son téléchargement. */
 (function () {
   if (window.mtw) return;
-  const CSS = '@media (max-width: 719px) { .mtw-note { display: none; } }';
+  const CSS = '@media (max-width: 1023px), (orientation: portrait) and (max-width: 1079px) { .mtw-note { display: none; } }';
   let cfg = null;
   let writing = null;     // l'écriture en cours (une seule à la fois)
   let saving = false;     // le geste « Sauvegarder » en cours
   let confirmed = false;  // la perte est déjà acceptée par « Charger un autre .miz »
+  let reading = 0;        // les lectures en cours : tant qu'il y en a une, on ne quitte pas l'outil
+  let readNo = 0;         // le numéro de la dernière lecture
   const sh = () => window.parent.MT_SHELL;
   const total = () => sh().state(cfg.id).total;
 
@@ -910,7 +912,13 @@ SOFTWARE. */
         await new Promise(r => setTimeout(r, 0));   // le sablier s'affiche avant le calcul
         const step = await cfg.prepare();
         if (step.blob && !(await sh().commit(cfg.id, step.blob, keys))) throw new Error('la mission de travail a refusé l\'écriture');
-        step.apply();
+        try { step.apply(); }
+        catch (e) {
+          if (!step.blob) throw e;
+          // La mission a changé : l'outil se referme et la relira à son ouverture.
+          console.error('[M·T] Affichage après écriture :', e);
+          cfg.close();
+        }
         return true;
       } catch (e) {
         console.error('[M·T] Écriture :', e);
@@ -949,15 +957,39 @@ SOFTWARE. */
       title:  t('confirm.pendingLost.title'),
       text:   t('confirm.pendingLost'),
       ok:     t('confirm.pendingLost.ok'),
-      cancel: t('confirm.pendingLost.cancel')
+      cancel: t('confirm.pendingLost.cancel'),
+      focus:  'cancel'
     });
+  }
+
+  // Une lecture est dépassée si une autre l'a suivie, ou si la mission de travail a changé entre-temps : elle ne s'installe pas.
+  async function read(job) {
+    const no = ++readNo;
+    const work = sh().stamp();
+    const stale = () => no !== readNo || sh().stamp() !== work;
+    reading++;
+    try { return await job(stale, () => no === readNo); }
+    finally { reading--; }
   }
 
   async function userLoad(file) {
     if (!confirmed && total() > 0 && !(await askLost())) return;
-    if (!(await cfg.load(file))) return;
-    confirmed = false;
-    await sh().adopt(cfg.id, file.name, new Uint8Array(await file.arrayBuffer()));
+    await read(async (stale, last) => {
+      // Les octets d'abord, lus une seule fois : l'outil et la mission de travail reçoivent les mêmes.
+      let bytes;
+      try { bytes = new Uint8Array(await file.arrayBuffer()); }
+      catch (e) {
+        console.error('[M·T] Lecture du fichier :', e);
+        mtbToast(t('load.unreadable'), 'error');
+        return;
+      }
+      if (!(await cfg.load(new File([bytes], file.name), stale))) {
+        if (stale() && last()) cfg.close();
+        return;
+      }
+      confirmed = false;
+      await sh().adopt(cfg.id, file.name, bytes);
+    });
     refresh();
   }
 
@@ -977,11 +1009,15 @@ SOFTWARE. */
     window.MT_TOOL = {
       async open(file) {
         confirmed = false;
-        const ok = await cfg.load(file);
-        if (!ok) cfg.close();   // jamais un modèle d'une autre mission à l'écran
+        const ok = await read(async (stale, last) => {
+          const done = await cfg.load(file, stale);
+          if (!done && last()) cfg.close();   // jamais un modèle d'une autre mission à l'écran
+          return done;
+        });
         refresh();
         return ok;
       },
+      busy: () => reading > 0,
       close() { confirmed = false; cfg.close(); },
       keys: () => cfg.keys(),
       refused: () => Array.from(document.querySelectorAll('.mtb-field-err'), el => {
@@ -2009,9 +2045,7 @@ function renderUI() {
   if (clouds.base) {
     document.getElementById('f-base').value = clouds.base.value;
   }
-  if (clouds.iprecptns) {
-    document.getElementById('f-precip').value = clouds.iprecptns.value;
-  }
+  document.getElementById('f-precip').value = clouds.iprecptns ? clouds.iprecptns.value : 0;
 
   // Bouton "Supprimer preset" : visible uniquement si preset présent
   document.getElementById('btn-remove-preset').classList.toggle('hidden', !hasPreset);
@@ -2132,17 +2166,10 @@ function validateBase(baseEl) {
 }
 
 // Verrouille/déverrouille le select précipitations selon le preset
+// Verrouille ou libère le champ selon le préréglage ; ni sa valeur ni les modifications ne bougent (ouvrir ne modifie rien).
 function updatePrecipLock(presetId) {
   const preset = PRESET_BY_ID[presetId];
-  const precipEl2 = document.getElementById('f-precip');
-  const rbPrecip2 = document.getElementById('rb-precip');
-  const isRainy = preset && preset.allowPrecip;
-  precipEl2.disabled = !isRainy;
-  if (!isRainy) {
-    precipEl2.value = '0';
-    registerEdit('iprecptns', 0);
-    if (rbPrecip2) setModified(precipEl2, rbPrecip2, 'iprecptns' in UI_STATE.edits);
-  }
+  document.getElementById('f-precip').disabled = !(preset && preset.allowPrecip);
   refreshPrecipTitle();
 }
 
@@ -2287,6 +2314,15 @@ function bindEdits() {
     rbPreset.classList.toggle('visible', presetChanged || removing);
   }
 
+  // Les précipitations que la personne a choisies elle-même (null : aucune), à part de la remise à 0 d'un préréglage sec.
+  let precipChosen = null;
+  function showPrecip(value) {
+    const el = document.getElementById('f-precip');
+    el.value = value;
+    registerEdit('iprecptns', value);
+    setModified(el, document.getElementById('rb-precip'), 'iprecptns' in UI_STATE.edits);
+  }
+
   // presetEl.onchange est déclenché par la combobox via selectValue()
   presetEl.onchange = () => {
     if (UI_STATE.edits['removePreset'] === true && presetEl.value) {
@@ -2298,6 +2334,7 @@ function bindEdits() {
     if (trig) trig.classList.toggle('modified', 'preset' in UI_STATE.edits);
     validateBase(document.getElementById('f-base'));
     updatePrecipLock(presetEl.value);
+    if (document.getElementById('f-precip').disabled) showPrecip(0);
     document.getElementById('preset-absent-banner').classList.toggle('hidden', !!presetEl.value);
     updatePresetControlsVisibility();
     updateModCount();
@@ -2316,6 +2353,9 @@ function bindEdits() {
     updatePresetControlsVisibility();
     validateBase(document.getElementById('f-base'));
     updatePrecipLock(origPreset);
+    // La valeur du fichier revient ; un choix de la personne reste si le préréglage du fichier admet des précipitations.
+    const kept = precipChosen !== null && !document.getElementById('f-precip').disabled;
+    showPrecip(kept ? precipChosen : originalOf('iprecptns'));
     updateModCount();
   };
 
@@ -2341,12 +2381,14 @@ function bindEdits() {
   const precipEl  = document.getElementById('f-precip');
   const rbPrecip  = document.getElementById('rb-precip');
   precipEl.onchange = () => {
-    registerEdit('iprecptns', parseInt(precipEl.value));
+    precipChosen = parseInt(precipEl.value);
+    registerEdit('iprecptns', precipChosen);
     setModified(precipEl, rbPrecip, 'iprecptns' in UI_STATE.edits);
   };
   rbPrecip.onclick = () => {
     const orig = weather.clouds.iprecptns?.value ?? 0;
     precipEl.value = orig;
+    precipChosen = null;
     delete UI_STATE.edits['iprecptns'];
     setModified(precipEl, rbPrecip, false);
     updateModCount();
@@ -2376,7 +2418,7 @@ function showToast(msg, type = 'success') {
 // ═══════════════════════════════════════════════════════════════
 // CHARGEMENT .MIZ
 // ═══════════════════════════════════════════════════════════════
-async function loadMizFile(file) {
+async function loadMizFile(file, stale) {
   mtbSpinner(t('spinner.loading'));
   // Message d'erreur : une archive illisible ou sans entrée « mission » → load.notMiz ; tout le reste → load.unreadable
   let loadKey = 'load.unreadable';
@@ -2410,6 +2452,7 @@ async function loadMizFile(file) {
     const weather = WX_EXTRACTOR.extract(ast, text);
 
     // Stocker dans UI_STATE
+    if (stale && stale()) return false;
     UI_STATE.model = {
       weather,
       _ast: ast,
@@ -2487,7 +2530,7 @@ document.getElementById('btn-revert-all').addEventListener('click', async functi
   renderUI();
   enableEdits();
   bindEdits();
-  if (Object.keys(UI_STATE.edits).length === 0) clearEditMarks();
+  clearEditMarks();
   const baseEl = document.getElementById('f-base');
   baseEl.classList.remove('out-of-range');
   baseEl.title = '';

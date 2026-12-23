@@ -28,7 +28,9 @@ What it proves, through the built shell on `fixtures/demo_mission.miz`, every va
 tool keeps its changes in the working mission with no download, and one *Save* — at home or in a tool — downloads them all in one
 compressed file; a tool reopened loses nothing; a write that fails changes nothing and keeps the person in the tool; a refused
 value is asked about before leaving, by « ◄ Mission Tools » and by the browser's back button; *Back to the original mission* and
-*Clear* reach the tools. **Rebuild `dist/` before running it.**
+*Clear* reach the tools; opening the Weather Editor changes nothing, on a mission derived from `fixtures/pydcs.miz`; a tool is
+not left while it reads; the browser's back button answers a tool's open question with « no »; a file picked in a tool is read
+once. **Rebuild `dist/` before running it.**
 
 ## Round trips — `run_roundtrips.py`
 

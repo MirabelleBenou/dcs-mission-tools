@@ -1,7 +1,7 @@
 """Une mission, une sauvegarde : ce que les outils écrivent dans la mission de travail du shell, et le fichier téléchargé.
 
 Passe par le shell construit (dist/dcs_mission_tools.html : le reconstruire avant), dans un Chromium, en français, à 1280 x 900,
-sur tests/fixtures/demo_mission.miz. Chaque valeur est relue dans le .miz écrit, par un interpréteur Lua indépendant.
+sur tests/fixtures/demo_mission.miz (et pydcs.miz). Chaque valeur est relue dans le .miz écrit, par un interpréteur Lua indépendant.
 Demande pytest, playwright, lupa et un Chromium pour Playwright.
 """
 import sys
@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright  # noqa: E402
 
 DIST = ROOT / 'dist' / 'dcs_mission_tools.html'
 DEMO = ROOT / 'tests' / 'fixtures' / 'demo_mission.miz'
+PYDCS = ROOT / 'tests' / 'fixtures' / 'pydcs.miz'
 
 
 @pytest.fixture(scope='module')
@@ -282,4 +283,87 @@ def test_back_to_the_original_mission_then_clear(suite):
     s.open('wx', mission=False)
     assert s.frame.locator('#drop-zone').is_visible()
     assert s.frame.evaluate('UI_STATE.model === null')
+    without_error(s)
+
+
+def load_at_home(s, path):
+    s.page.set_input_files('#wf-file-input', str(path))
+    s.page.wait_for_function(f"document.querySelector('#wf-filename').textContent === '{path.name}'")
+
+
+def browser_back(s):
+    s.page.evaluate('history.back()')
+
+
+def test_opening_the_weather_tool_changes_nothing(suite, tmp_path):
+    s = suite
+    rain = tmp_path / 'rain.miz'
+    with zipfile.ZipFile(PYDCS) as origin, zipfile.ZipFile(rain, 'w') as z:
+        for name in origin.namelist():
+            data = origin.read(name)
+            if name == 'mission':
+                assert b'["iprecptns"]=0,' in data
+                data = data.replace(b'["iprecptns"]=0,', b'["iprecptns"]=1,')
+            z.writestr(name, data)
+    load_at_home(s, rain)
+    s.open('wx')
+    precip = s.frame.locator('#f-precip')
+    assert precip.input_value() == '1' and not precip.is_enabled() and precip.get_attribute('title')
+    assert s.frame.evaluate('MT_TOOL.keys()') == []
+    s.leave()
+    assert s.recap() == '' and not s.page.locator('#wf-btn-save').is_enabled()
+    s.open('wx')
+    s.type_in('#f-wind-ground-speed', '7')
+    s.leave()
+    assert s.recap() == '1 modification à sauvegarder · W·X 1'
+    assert read(s.save_home())['weather']['clouds']['iprecptns'] == 1
+    without_error(s)
+
+
+def test_a_tool_is_not_left_while_it_reads(suite):
+    s = suite
+    s.open('wx')
+    s.leave()
+    load_at_home(s, PYDCS)
+    s.frame.evaluate("() => { const load = JSZip.loadAsync.bind(JSZip); JSZip.loadAsync = (...a) => "
+                     "new Promise(go => { window.__go = go; }).then(() => load(...a)); }")
+    s.page.locator(f'.module-card[aria-label="{ar.NAMES["wx"]}"]').click()
+    s.frame.wait_for_function('!!window.__go')
+    browser_back(s)
+    s.page.wait_for_function("history.state.mt === 'tool'")
+    assert s.page.locator('#module-view').is_visible() and not s.page.locator('#landing').is_visible()
+    s.frame.evaluate('() => window.__go()')
+    s.frame.wait_for_function('!MT_TOOL.busy() && !!UI_STATE.model')
+    s.leave()
+    s.page.locator('#wf-btn-clear').click()
+    s.open('wx', mission=False)
+    assert s.frame.evaluate('UI_STATE.model === null')
+    without_error(s)
+
+
+def test_browser_back_answers_the_tool_question_with_no(suite):
+    s = suite
+    s.open('wx')
+    s.type_in('#f-wind-ground-speed', '7')
+    s.frame.locator('#btn-revert-all').click()
+    s.frame.wait_for_selector('#mtb-modal.open')
+    browser_back(s)
+    s.frame.wait_for_selector('#mtb-modal', state='hidden')
+    s.page.wait_for_function("history.state.mt === 'tool'")
+    assert s.page.locator('#module-view').is_visible()
+    assert s.frame.evaluate('UI_STATE.edits') == {'windGroundSpeed': 7}
+    assert s.page.evaluate("MT_SHELL.state('wx').inMission") == 0
+    without_error(s)
+
+
+def test_a_file_picked_in_a_tool_is_read_once(suite):
+    s = suite
+    s.page.locator('#wf-btn-clear').click()
+    s.open('wx', mission=False)
+    s.frame.evaluate("() => { window.__reads = 0; document.getElementById('file-input').addEventListener('change', e => { "
+                     "const file = e.target.files[0]; const bytes = file.arrayBuffer.bind(file); file.arrayBuffer = () => "
+                     "++window.__reads > 1 ? Promise.reject(new Error('essai')) : bytes(); }, true); }")
+    s.frame.locator('#file-input').set_input_files(str(DEMO))
+    s.page.wait_for_function(f"document.querySelector('#wf-filename').textContent === '{DEMO.name}'")
+    assert s.frame.evaluate('[window.__reads, !!UI_STATE.model]') == [1, True]
     without_error(s)

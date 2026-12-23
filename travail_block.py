@@ -6,7 +6,8 @@ modifications à sauvegarder. Un outil ne télécharge plus rien : il écrit ses
 (window.MT_SHELL.commit), et « Sauvegarder » demande au shell de télécharger la mission entière (window.MT_SHELL.download).
 Le bloc pose window.mtw, dont le module se sert :
   - mtw.tool(cfg)        définit window.MT_TOOL, ce que le shell appelle : open(file), close(), keys(), refused(), dropRefused(),
-                         write(), repack(bytes), refresh(). cfg = {id, load(file) -> Promise<bool>, close(), keys() -> [],
+                         write(), repack(bytes), refresh(), busy(). cfg = {id, load(file, stale) -> Promise<bool> (faux, sans rien
+                         installer, si stale() est vrai à la fin de la lecture), close(), keys() -> [],
                          dropRefused(), prepare() -> Promise<{blob, apply()}> (blob null : aucun changement effectif),
                          refresh() (le compteur du module, qui appelle mtw.paint), noChange (clé du toast, facultative)}.
   - mtw.paint()          après le compteur du module : la note « … déjà dans la mission » et le bouton « Sauvegarder ».
@@ -29,11 +30,13 @@ _JS = r"""
 /* Écrire les modifications dans la mission de travail du shell, et demander son téléchargement. */
 (function () {
   if (window.mtw) return;
-  const CSS = '@media (max-width: 719px) { .mtw-note { display: none; } }';
+  const CSS = '@media (max-width: 1023px), (orientation: portrait) and (max-width: 1079px) { .mtw-note { display: none; } }';
   let cfg = null;
   let writing = null;     // l'écriture en cours (une seule à la fois)
   let saving = false;     // le geste « Sauvegarder » en cours
   let confirmed = false;  // la perte est déjà acceptée par « Charger un autre .miz »
+  let reading = 0;        // les lectures en cours : tant qu'il y en a une, on ne quitte pas l'outil
+  let readNo = 0;         // le numéro de la dernière lecture
   const sh = () => window.parent.MT_SHELL;
   const total = () => sh().state(cfg.id).total;
 
@@ -76,7 +79,13 @@ _JS = r"""
         await new Promise(r => setTimeout(r, 0));   // le sablier s'affiche avant le calcul
         const step = await cfg.prepare();
         if (step.blob && !(await sh().commit(cfg.id, step.blob, keys))) throw new Error('la mission de travail a refusé l\'écriture');
-        step.apply();
+        try { step.apply(); }
+        catch (e) {
+          if (!step.blob) throw e;
+          // La mission a changé : l'outil se referme et la relira à son ouverture.
+          console.error('[M·T] Affichage après écriture :', e);
+          cfg.close();
+        }
         return true;
       } catch (e) {
         console.error('[M·T] Écriture :', e);
@@ -115,15 +124,39 @@ _JS = r"""
       title:  t('confirm.pendingLost.title'),
       text:   t('confirm.pendingLost'),
       ok:     t('confirm.pendingLost.ok'),
-      cancel: t('confirm.pendingLost.cancel')
+      cancel: t('confirm.pendingLost.cancel'),
+      focus:  'cancel'
     });
+  }
+
+  // Une lecture est dépassée si une autre l'a suivie, ou si la mission de travail a changé entre-temps : elle ne s'installe pas.
+  async function read(job) {
+    const no = ++readNo;
+    const work = sh().stamp();
+    const stale = () => no !== readNo || sh().stamp() !== work;
+    reading++;
+    try { return await job(stale, () => no === readNo); }
+    finally { reading--; }
   }
 
   async function userLoad(file) {
     if (!confirmed && total() > 0 && !(await askLost())) return;
-    if (!(await cfg.load(file))) return;
-    confirmed = false;
-    await sh().adopt(cfg.id, file.name, new Uint8Array(await file.arrayBuffer()));
+    await read(async (stale, last) => {
+      // Les octets d'abord, lus une seule fois : l'outil et la mission de travail reçoivent les mêmes.
+      let bytes;
+      try { bytes = new Uint8Array(await file.arrayBuffer()); }
+      catch (e) {
+        console.error('[M·T] Lecture du fichier :', e);
+        mtbToast(t('load.unreadable'), 'error');
+        return;
+      }
+      if (!(await cfg.load(new File([bytes], file.name), stale))) {
+        if (stale() && last()) cfg.close();
+        return;
+      }
+      confirmed = false;
+      await sh().adopt(cfg.id, file.name, bytes);
+    });
     refresh();
   }
 
@@ -143,11 +176,15 @@ _JS = r"""
     window.MT_TOOL = {
       async open(file) {
         confirmed = false;
-        const ok = await cfg.load(file);
-        if (!ok) cfg.close();   // jamais un modèle d'une autre mission à l'écran
+        const ok = await read(async (stale, last) => {
+          const done = await cfg.load(file, stale);
+          if (!done && last()) cfg.close();   // jamais un modèle d'une autre mission à l'écran
+          return done;
+        });
         refresh();
         return ok;
       },
+      busy: () => reading > 0,
       close() { confirmed = false; cfg.close(); },
       keys: () => cfg.keys(),
       refused: () => Array.from(document.querySelectorAll('.mtb-field-err'), el => {
