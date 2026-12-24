@@ -1,0 +1,12 @@
+{
+  "tag": "MT-V3.1.0",
+  "title": "DCS Mission Tools 3.1.0",
+  "commit": "c8bf5d4f96fa2ca5452d093c4a452f3b287167fe",
+  "assets": [
+    {
+      "name": "dcs_mission_tools.html",
+      "size": 6146258,
+      "sha256": "f1f4207d6661f389c007d63a98bb483ff14e9ee8ecf17e7217750be655f01f28"
+    }
+  ]
+}
