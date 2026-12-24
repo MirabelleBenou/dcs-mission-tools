@@ -256,15 +256,17 @@
     #main-ui.hidden { display: none; }
 
     #cards-list {
+      --carte: 296px;   /* la largeur qui garde deux colonnes de canaux, type cassé en variantes compris */
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(var(--carte), 1fr));
       gap: 14px;
       align-items: start;
     }
     /* Grand écran : on montre plus de cartes, on ne les étire pas — auto-fill garde les pistes vides, une carte ne dépasse jamais 534 px */
     @media (min-width: 1600px) {
-      #cards-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+      #cards-list { grid-template-columns: repeat(auto-fill, minmax(var(--carte), 1fr)); }
     }
+    @media (pointer: coarse) { #cards-list { --carte: 312px; } }
 
     /* ── Footer sticky modifications ─────────────────────────────────────── */
     #modifications-bar {
@@ -458,7 +460,41 @@
     }
 
     /* ── Tableau radio ───────────────────────────────────────────────────── */
-    .radio-block { display: flex; flex-direction: column; gap: 4px; }
+    /* Les canaux en grille : une case par canal (numéro à gauche, fréquence à droite), lue de haut en bas, colonne par colonne.
+       Le nombre de colonnes suit la largeur de la carte (conteneur « canaux »), pas celle de l'écran ; --r2 à --r5 : les rangées pour 2 à 5 colonnes. */
+    .radio-block { display: flex; flex-direction: column; gap: 4px; container: canaux / inline-size; --num: 32px; --case: 30px; --freq-fs: var(--fs-md); }
+    .radio-table { display: block; font-family: var(--font-mono); }
+    .radio-table tbody { display: grid; gap: 4px 8px; padding-top: 4px; grid-template-columns: minmax(0, 160px); }
+    .radio-table tr { display: flex; align-items: flex-start; min-width: 0; }
+    .radio-table td { display: block; padding: 0; }
+    .radio-table td:nth-child(1) {
+      flex: none;
+      width: var(--num);
+      line-height: var(--case);
+      padding-right: 6px;
+      text-align: right;
+      color: var(--text-2);
+      font-size: var(--fs-xs);
+    }
+    .radio-table td:nth-child(2) { flex: 1; min-width: 0; }
+    @media not all and (pointer: coarse) {
+      @container canaux (min-width: 236px) { .radio-table tbody { --c: 2; --r: var(--r2); } }
+      @container canaux (min-width: 356px) { .radio-table tbody { --c: 3; --r: var(--r3); } }
+      @container canaux (min-width: 480px) { .radio-table tbody { --c: 4; --r: var(--r4); } }
+      @container canaux (min-width: 600px) { .radio-table tbody { --c: 5; --r: var(--r5); } }
+      @container canaux (min-width: 236px) { .radio-table tbody { grid-auto-flow: column; grid-template: repeat(var(--r), auto) / repeat(var(--c), minmax(0, 160px)); } }
+    }
+    @media (max-width: 719px) { .radio-block { --freq-fs: var(--fs-base); } }
+    @media (pointer: coarse) {
+      .radio-block { --num: 44px; --case: 44px; --freq-fs: var(--fs-base); }
+      .radio-table tbody { gap: 8px; }
+      .radio-table td:nth-child(1) { font-size: var(--fs-md); }
+      @container canaux (min-width: 252px) { .radio-table tbody { --c: 2; --r: var(--r2); } }
+      @container canaux (min-width: 404px) { .radio-table tbody { --c: 3; --r: var(--r3); } }
+      @container canaux (min-width: 536px) { .radio-table tbody { --c: 4; --r: var(--r4); } }
+      @container canaux (min-width: 672px) { .radio-table tbody { --c: 5; --r: var(--r5); } }
+      @container canaux (min-width: 252px) { .radio-table tbody { grid-auto-flow: column; grid-template: repeat(var(--r), auto) / repeat(var(--c), minmax(0, 160px)); } }
+    }
     .radio-label {
       font-size: var(--fs-sm);
       font-weight: 600;
@@ -471,41 +507,7 @@
       max-width: 100%;
       cursor: default;
     }
-    .radio-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-family: var(--font-mono);
-      font-size: var(--fs-sm);
-    }
-    .radio-table th {
-      text-align: left;
-      color: var(--text-dim);
-      font-size: var(--fs-sm);
-      font-weight: 400;
-      padding: 4px 12px;
-      border-bottom: 1px solid var(--border);
-      letter-spacing: 0.04em;
-      font-family: var(--font-ui);
-    }
-    .radio-table th:nth-child(1) { width: 48px; text-align: center; }
-    .radio-table th:nth-child(2) { text-align: right; }
-    .radio-table th:nth-child(3) { width: 90px; }
-
-    .radio-table td {
-      padding: 7px 12px;
-      border-bottom: 1px solid rgba(255,255,255,0.04);
-      vertical-align: middle;
-    }
-    .radio-table td:nth-child(1) {
-      text-align: center;
-      color: var(--text-dim);
-      font-size: var(--fs-xs);
-    }
-    .radio-table tr:last-child td { border-bottom: none; }
-    .radio-table tr:hover td { background: rgba(255,255,255,0.015); }
-
     /* Input fréquence */
-    .freq-cell { position: relative; }
     .freq-input {
       width: 100%;
       background: transparent;
@@ -520,6 +522,18 @@
       transition: border-color 0.15s, background 0.15s, color 0.15s;
       min-width: 100px;
     }
+    /* Dans la grille des canaux ; :where, pour que les états ci-dessous (survol, focus, modifié, hors bande) gardent la main */
+    :where(.radio-table) .freq-input {
+      min-width: 0;
+      height: var(--case);
+      padding: 0 4px;
+      border-color: var(--border);
+      background: var(--surface-2);
+      font-size: var(--freq-fs);
+      appearance: textfield;
+    }
+    :where(.radio-table) .freq-input::-webkit-inner-spin-button { display: none; }
+    :where(.radio-table) .freq-input::placeholder { font-family: var(--font-ui); font-size: var(--fs-sm); }
     .freq-input:hover  { border-color: var(--border); background: var(--surface-2); }
     .freq-input:focus  { border-color: var(--amber); background: var(--surface-2); color: var(--text); }
     .freq-input[data-mixed] { color: var(--text-dim); }
@@ -557,6 +571,21 @@
       transition: border-color 0.1s, color 0.1s;
     }
     .btn-undo-cell:hover { border-color: var(--amber); color: var(--amber); }
+
+    /* Une case : le champ, puis ↺ posé sur la place du numéro, à sa gauche (le numéro reste lisible) */
+    .radio-table .freq-cell { position: relative; display: flex; }
+    .radio-table .btn-undo-cell {
+      position: absolute;
+      top: 0;
+      left: calc(-1 * var(--num));
+      width: var(--num);
+      height: var(--case);
+      padding: 0;
+      justify-content: flex-start;
+      border: 0;
+      color: var(--amber);
+    }
+    .radio-table .mtb-field-msg { margin-left: calc(4px - var(--num)); }
 
     /* Point de modification */
     .mod-dot {
@@ -1193,9 +1222,8 @@ const I18N = {
     'drop.btn':                'Choisir un fichier .miz',
     'card.groupFreqRO':        'FRÉQUENCE GROUPE (LECTURE SEULE)',
     'card.groupFreqNoSync':    'FRÉQUENCE GROUPE (NON SYNCHRONISÉE AVEC UN CANAL)',
-    'table.ch':                'Ch',
+    'card.groupFreqNote':      "Cette valeur ne correspond à aucun canal des radios. DCS l'utilise pour les communications de l'IA entre groupes ; elle n'a pas d'effet direct sur les pilotes.",
     'table.chMiz':             'Canal {n} dans le .miz',
-    'table.freq':              'Fréq (MHz)',
     'card.noRadioBody':        'Ce slot Client n\'a pas de bloc Radio dans le .miz. Aucune édition n\'est possible.',
     'card.groupFreqROInline':  'Fréquence groupe (lecture seule) :',
     'card.slotCount.one':      '{n} slot',
@@ -1210,6 +1238,7 @@ const I18N = {
     'card.slotMention':        'Modifications appliquées aux {n} slots de ce type',
     'card.variants':           '{n} variantes',
     'cell.undoTitle':          'Annuler',
+    'cell.freqLabel':          'Canal {n}, fréquence en MHz',
     'card.splitBtn':           'Casser en variantes',
     'empty.noType':            'Aucun type sélectionné — cochez des types dans le sélecteur ci-dessus.',
     'empty.noEdits':           'Aucune modification en cours. Éditez des fréquences pour les voir apparaître ici.',
@@ -1281,9 +1310,8 @@ const I18N = {
     'drop.btn':                'Choose a .miz file',
     'card.groupFreqRO':        'GROUP FREQUENCY (READ-ONLY)',
     'card.groupFreqNoSync':    'GROUP FREQUENCY (NOT SYNCED TO A CHANNEL)',
-    'table.ch':                'Ch',
+    'card.groupFreqNote':      'This value matches no radio channel. DCS uses it for AI communications between groups; it has no direct effect on the pilots.',
     'table.chMiz':             'Channel {n} in the .miz',
-    'table.freq':              'Freq (MHz)',
     'card.noRadioBody':        'This Client slot has no Radio block in the .miz. No editing is possible.',
     'card.groupFreqROInline':  'Group frequency (read-only):',
     'card.slotCount.one':      '{n} slot',
@@ -1298,6 +1326,7 @@ const I18N = {
     'card.slotMention':        'Changes applied to all {n} slots of this type',
     'card.variants':           '{n} variants',
     'cell.undoTitle':          'Undo',
+    'cell.freqLabel':          'Channel {n}, frequency in MHz',
     'card.splitBtn':           'Split into variants',
     'empty.noType':            'No type selected — check types in the selector above.',
     'empty.noEdits':           'No changes in progress. Edit frequencies to see them appear here.',
@@ -2809,7 +2838,7 @@ function renderCardsKeepingRefused() {
     if (!fresh) return;
     // Les attributs traduits viennent du champ redessiné
     h.input.className = fresh.className + ' mtb-field-err';
-    ['title', 'placeholder'].forEach(function(a) {
+    ['title', 'placeholder', 'aria-label'].forEach(function(a) {
       if (fresh.hasAttribute(a)) h.input.setAttribute(a, fresh.getAttribute(a)); else h.input.removeAttribute(a);
     });
     fresh.replaceWith(h.input);
@@ -3002,10 +3031,10 @@ function renderRadioTable(radio, type, groupModulation, isReadOnly, divergentCel
       rows += `<tr>
         <td${chTitle}>${chShown}</td>
         <td>
-          <div class="freq-cell" style="position:relative;display:flex;align-items:center;gap:6px;justify-content:flex-end">
+          <div class="freq-cell">
             <input class="freq-input${modCls}${oobCls}" type="number" step="0.001" min="${bandMin}" max="${bandMax}"${oobTitle}
               value="${esc(freqVal)}" placeholder="${esc(placeholder)}"
-              data-orig="${esc(String(origFreq))}"
+              data-orig="${esc(String(origFreq))}" aria-label="${esc(t('cell.freqLabel').replace('{n}', chShown))}"
               data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency"${mixedAttr}>
             <button class="btn-undo-cell" type="button" title="${t('cell.undoTitle')}"
               style="display:${undoDisplay}" data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency">↺</button>
@@ -3019,9 +3048,8 @@ function renderRadioTable(radio, type, groupModulation, isReadOnly, divergentCel
     <div class="radio-block">
       <div class="radio-label" title="${esc(radioLabel(type, radio.index))}">${esc(radioLabel(type, radio.index))}</div>
       ${band ? `<div class="radio-band">${esc(t('band.label').replace('{b}', bandRangesText(band)))}</div>` : ''}
-      <table class="radio-table">
-        <thead><tr><th>${t('table.ch')}</th><th style="text-align:right">${t('table.freq')}</th></tr></thead>
-        <tbody>${rows}</tbody>
+      <table class="radio-table" role="presentation">
+        <tbody style="${[2, 3, 4, 5].map(c => `--r${c}:${Math.ceil(channels.length / c)}`).join(';')}">${rows}</tbody>
       </table>
     </div>
   `;
@@ -3062,11 +3090,7 @@ function renderGroupFreqPanel(group, isReadOnly, slotKey) {
       <button class="btn-undo-cell" type="button" title="${t('cell.undoTitle')}"
         style="display:${undoDisplay}" data-radio="0" data-ch="0" data-field="groupFreq">↺</button>
     </div>
-    <p class="group-freq-note">
-      Cette valeur ne correspond à aucun canal des radios.
-      Elle est utilisée par DCS pour les communications IA inter-groupes
-      et n'a pas d'impact direct sur les pilotes.
-    </p>
+    <p class="group-freq-note">${t('card.groupFreqNote')}</p>
   </div>`;
 }
 
@@ -3231,7 +3255,7 @@ function renderTypeCard(view) {
     wrapper.style.cssText = 'display:flex;flex-direction:column;gap:12px';
     for (const slot of view.slots) {
       const sub = document.createElement('div');
-      sub.style.cssText = 'border:1px solid var(--border);border-radius:3px;padding:10px 14px';
+      sub.style.cssText = 'border:1px solid var(--border);border-radius:3px;padding:10px 8px';
       const cs = slot.unit.callsign;
       const csName = (cs && typeof cs === 'object' && cs.name) ? cs.name : slot.unit.name;
       const gmod = slot.group.frequency ? slot.group.frequency.modulation : null;

@@ -39,7 +39,7 @@ from shell_only_block import build_block as build_shell_only_block, BLOCK_BEGIN 
 
 # ── Configuration ──────────────────────────────────────────────────────────────
 APP_VERSION = '3.0.0'
-DEV_BUILD   = 0   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
+DEV_BUILD   = 1   # rang de ce build depuis la release APP_VERSION ; remis à 0 pour faire une release
 OUT_FILE    = 'dist/dcs_mission_tools.html'
 
 # Pièces de la marque « Squadron Ready Room family » (copies telles quelles des fichiers maîtres), intégrées en données.
@@ -676,8 +676,10 @@ def check_pays_block():
 # ── Les paliers de largeur (I1) ──────────────────────────────────────────────────────────────────────────────────────────
 # Quatre paliers pour toute la suite : compact (< 720 px), intermédiaire (720 à 1 023 px ; en portrait jusqu'à 1 079 px), large (1 024 à
 # 1 599 px), grand écran (≥ 1 600 px). Une largeur de requête ne peut donc valoir que 719, 720, 1023, 1079 ou 1600 px.
+# Seule exception, les conditions `@container canaux (…)` : le nombre de colonnes suit la largeur de la carte, ce n'est pas un palier d'écran.
 PALIERS_PX = (719, 720, 1023, 1079, 1600)
 PALIERS_WIDTH_RE = re.compile(r'\(\s*(?:max|min)-width\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*px\s*\)')
+PALIERS_CANAUX_RE = re.compile(r'@container\s+canaux\s+(?:\(\s*(?:max|min)-width\s*:\s*[0-9]+(?:\.[0-9]+)?\s*px\s*\)(?:\s*\b(?:and|or)\b\s*)?)+')
 PALIERS_INNERWIDTH_RE = re.compile(r'(?:\binnerWidth\s*[<>]=?\s*-?[0-9][0-9.]*)|(?:[0-9][0-9.]*\s*[<>]=?\s*(?:window\.)?\binnerWidth\b)')
 
 
@@ -689,8 +691,9 @@ def check_paliers_text(text, label, skip=None):
         return text.count('\n', 0, i) + 1
     def skipped(i):
         return skip is not None and skip[0] <= i < skip[1]
+    canaux = [m.span() for m in PALIERS_CANAUX_RE.finditer(text)]
     for m in PALIERS_WIDTH_RE.finditer(text):
-        if skipped(m.start()):
+        if skipped(m.start()) or any(a <= m.start() < b for a, b in canaux):
             continue
         if float(m.group(1)) not in PALIERS_PX:
             return (f'{label}, ligne {line_of(m.start())} : « {m.group(0)} » n\'est pas une largeur de palier '
