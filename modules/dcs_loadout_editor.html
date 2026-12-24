@@ -388,7 +388,7 @@
     .btn-apply:hover:not(:disabled), .btn-apply:focus-visible:not(:disabled) { background: var(--accent); color: #1A1A1A; }
     .btn-apply:disabled { opacity: 0.35; cursor: default; }
 
-    .set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .set-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .set-field { display: flex; flex-direction: column; gap: 2px; }
     .set-field label { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); }
     .set-field input {
@@ -630,7 +630,7 @@
       .cmp-foot { padding: 12px; }
       .cmp-foot .sp { margin-left: 0; }
     }
-    /* Palier compact : chaque station sur deux rangées. 1re : son numéro, la station symétrique (↔) et la masse ;
+    /* Palier compact : chaque station sur deux rangées. 1re : son numéro, la station symétrique et la masse ;
        2e : sa liste, sur toute la largeur, dont le nom de l'arme passe à la ligne au lieu d'être coupé. */
     @media (max-width: 719px) {
       .cmp-row { grid-template-columns: max(28px, calc(var(--sn, 2) * 8px + 2px)) minmax(0, 1fr) auto; row-gap: 4px; }
@@ -962,6 +962,7 @@ SOFTWARE. */
     back: '<path d="m15 18-6-6 6-6" />',
     next: '<path d="m9 18 6-6-6-6" />',
     close: '<path d="M18 6 6 18" /><path d="m6 6 12 12" />',
+    mirror: '<path d="m18 8 4 4-4 4" /><path d="M2 12h20" /><path d="m6 8-4 4 4 4" />',
     'fam-armor': FRAME + '<ellipse cx="12" cy="12.25" rx="6" ry="3"/>',
     'fam-arti': FRAME + '<circle cx="12" cy="12.25" r="2.1" fill="currentColor"/>',
     'fam-airdef': FRAME + '<path d="M5.5 18.5 A6.5 6.5 0 0 1 18.5 18.5"/>',
@@ -1303,7 +1304,7 @@ const I18N = {
     'cmp.cat.pods':                'PODS',
     'cmp.cat.other':               'OTHER',
     'cmp.sym':                     'Symétrique',
-    'cmp.noMirror':                '↔ pas d\'équivalent sur la station jumelle {0}',
+    'cmp.noMirror':                'Pas d\'équivalent sur la station jumelle {0}',
     'cmp.oneOf':                   'Une seule porte : retiré de la station {0}',
     'cmp.clash':                   'incompatible avec {0}',
     'cmp.rule':                    'Incompatible avec la station {0} : {1}',
@@ -1521,7 +1522,7 @@ const I18N = {
     'cmp.cat.pods':                'PODS',
     'cmp.cat.other':               'OTHER',
     'cmp.sym':                     'Symmetric',
-    'cmp.noMirror':                '↔ no equivalent on twin station {0}',
+    'cmp.noMirror':                'No equivalent on twin station {0}',
     'cmp.oneOf':                   'One door only: removed from station {0}',
     'cmp.clash':                   'clashes with {0}',
     'cmp.rule':                    'Clashes with station {0}: {1}',
@@ -16354,7 +16355,7 @@ function cmpBuild() {
     const p = (view && cmpHas(CMP.pairs, n)) ? CMP.pairs[n] : null;
     h += '<div class="cmp-row" data-st="' + escHtml(n) + '"><span class="sn">' + escHtml(stationLabel(CMP.type, n)) + '</span>' +
       '<select class="cmp-sel" data-st="' + escHtml(n) + '" aria-label="' + escHtml(stationLabel(CMP.type, n)) + '"' + (cats ? ' data-tbm-cats="' + escHtml(t('cmp.cat.all')) + '"' : '') + '>' + opts + '</select>' +
-      '<span class="pair"' + (p !== null && stationLabel(CMP.type, p) !== String(p) ? ' title="' + escHtml('↔ ' + stationLabel(CMP.type, p)) + '"' : '') + '>' + (p !== null ? '↔ ' + escHtml(stationLabel(CMP.type, p)) : '') + '</span><span class="cmp-kg"></span>' +
+      '<span class="pair"' + (p !== null && stationLabel(CMP.type, p) !== String(p) ? ' title="' + escHtml(stationLabel(CMP.type, p)) + '"' : '') + '>' + (p !== null ? mtbIcon('mirror') + ' ' + escHtml(stationLabel(CMP.type, p)) : '') + '</span><span class="cmp-kg"></span>' +
       '<span class="cmp-nomirror" hidden></span><span class="cmp-oneof" hidden></span></div>';
   }
   h += '</div><div class="cmp-foot">' +
@@ -17072,7 +17073,8 @@ document.addEventListener('drop', e => {
 #mtb-modal .mtb-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 #mtb-modal button { min-height: 44px; padding: 0 18px; border-radius: 4px; font: inherit; font-size: var(--fs-md); cursor: pointer; }
 #mtb-modal .mtb-cancel { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
-#mtb-modal .mtb-ok { background: var(--accent); color: #111; border: 1px solid var(--accent); font-weight: 600; }
+#mtb-modal .mtb-ok { background: var(--warn); color: #111; border: 1px solid var(--warn); font-weight: 600; }
+#mtb-modal .mtb-ok.plain { background: var(--accent); border-color: var(--accent); }
 #mtb-modal button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ── bandeau ── */
 .mtb-banner { display: flex; align-items: center; gap: 10px; padding: 6px 20px; font-size: var(--fs-sm); line-height: 1.4; flex-shrink: 0; }
@@ -17159,7 +17161,8 @@ html, body { overscroll-behavior-y: contain; }
   }
 
   /* Annuler, Échap ou un toucher sur le fond rendent false ; l'action rend true. Une fenêtre déjà ouverte rend false. Un clic dont
-     detail dépasse 1 est ignoré sur l'action et sur le fond. Option focus: 'cancel' : le focus initial va à Annuler (sinon à l'action). */
+     detail dépasse 1 est ignoré sur l'action et sur le fond. Option focus: 'cancel' : le focus initial va à Annuler (sinon à l'action).
+     L'action est à la couleur d'avertissement ; option plain: true, pour une question qui ne perd rien : elle garde l'accent. */
   function mtbShowConfirm(o) {
     if (mtbClose) mtbClose(false);
     o = o || {};
@@ -17169,6 +17172,7 @@ html, body { overscroll-behavior-y: contain; }
       mtbModalEl.querySelector('h2').textContent = o.title || '';
       mtbModalEl.querySelector('p').textContent = o.text || '';
       bOk.textContent = o.ok || '';
+      bOk.classList.toggle('plain', !!o.plain);
       bNo.textContent = o.cancel || '';
       const done = v => {
         if (mtbClose !== done) return;
@@ -18018,6 +18022,9 @@ function tbmScrolled(e) {
 /* hors téléphone : ce que le bloc ajoute ne s'affiche pas */
 #mph-chips, .mph-more, .mph-n, .mph-checkall { display: none; }
 @media (max-width: 719px) {
+  /* ── champs de saisie à 16 px (I3) : en dessous, l'iPhone zoome au toucher ── */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]), textarea { font-size: var(--fs-base) !important; }
+
   /* ── en-tête : une ligne, 56 px au plus ── */
   #app-header { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 4px 8px; min-height: 0; }
   #app-header::after { display: none; }

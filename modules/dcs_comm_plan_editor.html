@@ -484,7 +484,6 @@
       @container canaux (min-width: 600px) { .radio-table tbody { --c: 5; --r: var(--r5); } }
       @container canaux (min-width: 236px) { .radio-table tbody { grid-auto-flow: column; grid-template: repeat(var(--r), auto) / repeat(var(--c), minmax(0, 160px)); } }
     }
-    @media (max-width: 719px) { .radio-block { --freq-fs: var(--fs-base); } }
     @media (pointer: coarse) {
       .radio-block { --num: 44px; --case: 44px; --freq-fs: var(--fs-base); }
       .radio-table tbody { gap: 8px; }
@@ -527,7 +526,7 @@
       min-width: 0;
       height: var(--case);
       padding: 0 4px;
-      border-color: var(--border);
+      border-color: var(--border) var(--border) var(--text-dim);
       background: var(--surface-2);
       font-size: var(--freq-fs);
       appearance: textfield;
@@ -956,6 +955,7 @@ SOFTWARE. */
     back: '<path d="m15 18-6-6 6-6" />',
     next: '<path d="m9 18 6-6-6-6" />',
     close: '<path d="M18 6 6 18" /><path d="m6 6 12 12" />',
+    mirror: '<path d="m18 8 4 4-4 4" /><path d="M2 12h20" /><path d="m6 8-4 4 4 4" />',
     'fam-armor': FRAME + '<ellipse cx="12" cy="12.25" rx="6" ry="3"/>',
     'fam-arti': FRAME + '<circle cx="12" cy="12.25" r="2.1" fill="currentColor"/>',
     'fam-airdef': FRAME + '<path d="M5.5 18.5 A6.5 6.5 0 0 1 18.5 18.5"/>',
@@ -3023,6 +3023,7 @@ function renderRadioTable(radio, type, groupModulation, isReadOnly, divergentCel
       const placeholder = isDivergent && !isModified ? t('card.mixed') : '';
       const modCls  = isModified ? ' modified' : '';
       const mixedAttr = isDivergent && !isModified ? ' data-mixed' : '';
+      const divergentAttr = isDivergent ? ' data-divergent' : '';   // les slots diffèrent dans le fichier : ↺ rend « — mixte — »
       const undoDisplay = isModified ? 'inline-flex' : 'none';
       const oob = band && cellOutOfBand(type, radio.index, chNum, slots || null);
       const oobCls = oob ? ' out-of-band' : '';
@@ -3035,7 +3036,7 @@ function renderRadioTable(radio, type, groupModulation, isReadOnly, divergentCel
             <input class="freq-input${modCls}${oobCls}" type="number" step="0.001" min="${bandMin}" max="${bandMax}"${oobTitle}
               value="${esc(freqVal)}" placeholder="${esc(placeholder)}"
               data-orig="${esc(String(origFreq))}" aria-label="${esc(t('cell.freqLabel').replace('{n}', chShown))}"
-              data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency"${mixedAttr}>
+              data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency"${mixedAttr}${divergentAttr}>
             <button class="btn-undo-cell" type="button" title="${t('cell.undoTitle')}"
               style="display:${undoDisplay}" data-radio="${radio.index}" data-ch="${chNum}" data-field="frequency">↺</button>
           </div>
@@ -3172,8 +3173,11 @@ function attachCardListeners(body, targetSlots, view) {
       if (inp) {
         mtbFieldClear(inp);  // la valeur revient du fichier : la marque d'une saisie refusée s'en va avec elle
         const orig = parseFloat(inp.dataset.orig);
-        inp.value = Number(orig).toFixed(3);
-        refreshInputState(inp, false, orig);
+        const mixed = inp.hasAttribute('data-divergent');   // des slots qui diffèrent : pas de valeur commune à remettre
+        inp.value = mixed ? '' : Number(orig).toFixed(3);
+        inp.placeholder = mixed ? t('card.mixed') : '';
+        inp.toggleAttribute('data-mixed', mixed);
+        refreshInputState(inp, false, mixed ? undefined : orig);
         refreshBandMark(inp, view.type, targetSlots);
       }
     }
@@ -3693,7 +3697,8 @@ function esc(s) {
 #mtb-modal .mtb-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 #mtb-modal button { min-height: 44px; padding: 0 18px; border-radius: 4px; font: inherit; font-size: var(--fs-md); cursor: pointer; }
 #mtb-modal .mtb-cancel { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
-#mtb-modal .mtb-ok { background: var(--accent); color: #111; border: 1px solid var(--accent); font-weight: 600; }
+#mtb-modal .mtb-ok { background: var(--warn); color: #111; border: 1px solid var(--warn); font-weight: 600; }
+#mtb-modal .mtb-ok.plain { background: var(--accent); border-color: var(--accent); }
 #mtb-modal button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ── bandeau ── */
 .mtb-banner { display: flex; align-items: center; gap: 10px; padding: 6px 20px; font-size: var(--fs-sm); line-height: 1.4; flex-shrink: 0; }
@@ -3780,7 +3785,8 @@ html, body { overscroll-behavior-y: contain; }
   }
 
   /* Annuler, Échap ou un toucher sur le fond rendent false ; l'action rend true. Une fenêtre déjà ouverte rend false. Un clic dont
-     detail dépasse 1 est ignoré sur l'action et sur le fond. Option focus: 'cancel' : le focus initial va à Annuler (sinon à l'action). */
+     detail dépasse 1 est ignoré sur l'action et sur le fond. Option focus: 'cancel' : le focus initial va à Annuler (sinon à l'action).
+     L'action est à la couleur d'avertissement ; option plain: true, pour une question qui ne perd rien : elle garde l'accent. */
   function mtbShowConfirm(o) {
     if (mtbClose) mtbClose(false);
     o = o || {};
@@ -3790,6 +3796,7 @@ html, body { overscroll-behavior-y: contain; }
       mtbModalEl.querySelector('h2').textContent = o.title || '';
       mtbModalEl.querySelector('p').textContent = o.text || '';
       bOk.textContent = o.ok || '';
+      bOk.classList.toggle('plain', !!o.plain);
       bNo.textContent = o.cancel || '';
       const done = v => {
         if (mtbClose !== done) return;
@@ -4639,6 +4646,9 @@ function tbmScrolled(e) {
 /* hors téléphone : ce que le bloc ajoute ne s'affiche pas */
 #mph-chips, .mph-more, .mph-n, .mph-checkall { display: none; }
 @media (max-width: 719px) {
+  /* ── champs de saisie à 16 px (I3) : en dessous, l'iPhone zoome au toucher ── */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]), textarea { font-size: var(--fs-base) !important; }
+
   /* ── en-tête : une ligne, 56 px au plus ── */
   #app-header { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 4px 8px; min-height: 0; }
   #app-header::after { display: none; }

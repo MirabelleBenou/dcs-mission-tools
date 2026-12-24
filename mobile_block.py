@@ -12,6 +12,7 @@ Il porte :
   - la barre du bas sur une rangée : compteur, ⋯, « Sauvegarder » (précédé de l'icône de disquette) ; ⋯ ouvre au-dessus de la barre le menu des actions rares
     (le menu .mtb-menu du bloc des messages) : les boutons de la base y sont posés tels quels (même gestionnaire, même état
     désactivé, mêmes questions) et rendus à leur place au-dessus du palier compact ;
+  - les champs de saisie à 16 px au moins (CSS seul, I3) ;
   - les cases à cocher : au doigt (pointer: coarse) ou au palier compact, une zone de 44 × 44 et une case dessinée de 24 px (I2).
 Points d'entrée, et rien d'autre de public (window.mph) :
   - mph.COMPACT, mph.AU_PLUS_INTER les deux requêtes de largeur que les modules reprennent (JavaScript) : le palier compact
@@ -50,6 +51,9 @@ _JS = r"""
 /* hors téléphone : ce que le bloc ajoute ne s'affiche pas */
 #mph-chips, .mph-more, .mph-n, .mph-checkall { display: none; }
 @media (max-width: 719px) {
+  /* ── champs de saisie à 16 px (I3) : en dessous, l'iPhone zoome au toucher ── */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="range"]), textarea { font-size: var(--fs-base) !important; }
+
   /* ── en-tête : une ligne, 56 px au plus ── */
   #app-header { flex-wrap: nowrap; align-items: center; gap: 8px; padding: 4px 8px; min-height: 0; }
   #app-header::after { display: none; }

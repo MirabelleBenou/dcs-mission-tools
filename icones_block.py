@@ -2,11 +2,11 @@
 """Bloc « ICÔNES DE LA SUITE » — une seule source pour les quatre outils et le shell de Mission Tools.
 
 Rend le texte JavaScript du bloc : le jeu d'icônes au trait de la suite, le même sur tous les appareils (aucun émoji dans
-l'interface, I13). Vingt et une icônes de Lucide 1.94.0 (licence ISC, recopiée en tête du JavaScript du bloc, donc dans dist/),
+l'interface, I13). Vingt-deux icônes de Lucide 1.94.0 (licence ISC, recopiée en tête du JavaScript du bloc, donc dans dist/),
 et les sept signes de famille du Ground Unit Swapper (symbologie OTAN APP-6, dessinés pour la suite : un cadre commun et le
 signe, sans couleur de camp). Aucune requête réseau : les tracés sont dans le bloc.
 Noms : open, save, export, import, success, info, warn, error, plane, heli, radio, date, wind, cloud, weather, rain, storm,
-remove, back, next, close ; fam-armor, fam-arti, fam-airdef, fam-radar, fam-unarmed, fam-inf, fam-unknown.
+remove, back, next, close, mirror ; fam-armor, fam-arti, fam-airdef, fam-radar, fam-unarmed, fam-inf, fam-unknown.
 Chaque icône est rendue <svg class="mti mti-<nom>" viewBox="0 0 24 24" width="1em" height="1em" fill="none"
 stroke="currentColor" stroke-width="1.75" …> : la taille du texte, la couleur du texte. À son exécution, le bloc pose une
 seule fois (idempotent : rien de plus s'il a déjà posé) une feuille de style à lui (<style data-mti> dans <head>) : la règle .mti
@@ -96,6 +96,7 @@ SOFTWARE. */
     back: '<path d="m15 18-6-6 6-6" />',
     next: '<path d="m9 18 6-6-6-6" />',
     close: '<path d="M18 6 6 18" /><path d="m6 6 12 12" />',
+    mirror: '<path d="m18 8 4 4-4 4" /><path d="M2 12h20" /><path d="m6 8-4 4 4 4" />',
     'fam-armor': FRAME + '<ellipse cx="12" cy="12.25" rx="6" ry="3"/>',
     'fam-arti': FRAME + '<circle cx="12" cy="12.25" r="2.1" fill="currentColor"/>',
     'fam-airdef': FRAME + '<path d="M5.5 18.5 A6.5 6.5 0 0 1 18.5 18.5"/>',

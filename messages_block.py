@@ -9,7 +9,8 @@ Huit points d'entrée, et rien d'autre de public :
                                               icônes : success, info, warn, error), au filet de la couleur du type ; durées : success
                                               2 s, info 3 s, warn 5 s, error 6 s ; une erreur ou un avertissement se ferme d'un
                                               toucher (pointer-events: auto), success et info ne couvrent jamais un geste (none) ;
-  - mtbConfirm({ title, text, ok, cancel })   rend une Promise<boolean> ;
+  - mtbConfirm({ title, text, ok, cancel })   rend une Promise<boolean> ; le bouton de l'action est à la couleur d'avertissement
+                                              (--warn) ; l'option plain: true (question qui ne perd rien) lui laisse l'accent ;
   - mtbSpinner(msg) / mtbSpinnerHide() ;
   - mtbOutName(original, token, ext)          le nom d'un fichier écrit, <nom>_<jeton>_AAAAMMJJ-HHMMSS<ext>, sans empiler les
                                               suffixes d'un outil à l'autre ; le jeton des .miz est MT, le même pour les quatre outils ;
@@ -93,7 +94,8 @@ _JS = r"""
 #mtb-modal .mtb-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
 #mtb-modal button { min-height: 44px; padding: 0 18px; border-radius: 4px; font: inherit; font-size: var(--fs-md); cursor: pointer; }
 #mtb-modal .mtb-cancel { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
-#mtb-modal .mtb-ok { background: var(--accent); color: #111; border: 1px solid var(--accent); font-weight: 600; }
+#mtb-modal .mtb-ok { background: var(--warn); color: #111; border: 1px solid var(--warn); font-weight: 600; }
+#mtb-modal .mtb-ok.plain { background: var(--accent); border-color: var(--accent); }
 #mtb-modal button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* ── bandeau ── */
 .mtb-banner { display: flex; align-items: center; gap: 10px; padding: 6px 20px; font-size: var(--fs-sm); line-height: 1.4; flex-shrink: 0; }
@@ -180,7 +182,8 @@ html, body { overscroll-behavior-y: contain; }
   }
 
   /* Annuler, Échap ou un toucher sur le fond rendent false ; l'action rend true. Une fenêtre déjà ouverte rend false. Un clic dont
-     detail dépasse 1 est ignoré sur l'action et sur le fond. Option focus: 'cancel' : le focus initial va à Annuler (sinon à l'action). */
+     detail dépasse 1 est ignoré sur l'action et sur le fond. Option focus: 'cancel' : le focus initial va à Annuler (sinon à l'action).
+     L'action est à la couleur d'avertissement ; option plain: true, pour une question qui ne perd rien : elle garde l'accent. */
   function mtbShowConfirm(o) {
     if (mtbClose) mtbClose(false);
     o = o || {};
@@ -190,6 +193,7 @@ html, body { overscroll-behavior-y: contain; }
       mtbModalEl.querySelector('h2').textContent = o.title || '';
       mtbModalEl.querySelector('p').textContent = o.text || '';
       bOk.textContent = o.ok || '';
+      bOk.classList.toggle('plain', !!o.plain);
       bNo.textContent = o.cancel || '';
       const done = v => {
         if (mtbClose !== done) return;

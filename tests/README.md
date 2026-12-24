@@ -1,6 +1,6 @@
 # Tests
 
-Two benches and three browser tests, all run **from the repository root**. None touches the repository: the missions they write
+Two benches and four browser tests, all run **from the repository root**. None touches the repository: the missions they write
 go to a temporary folder.
 
 | Bench | Command | Needs |
@@ -10,6 +10,7 @@ go to a temporary folder.
 | One mission, one save | `python3 -B -m pytest -q tests/test_une_sauvegarde.py` | the same, and `pytest` |
 | Date, time and credits | `python3 -B -m pytest -q tests/test_date_credits.py` | the same, and `pytest` |
 | Channel grid | `python3 -B -m pytest -q tests/test_grille_canaux.py` | the same, and `pytest` |
+| Phone fields and touch-ups | `python3 -B -m pytest -q tests/test_retouches.py` | the same, and `pytest` |
 
 `pip install -r tests/requirements.txt` installs the Python packages. Playwright needs a Chromium: either `playwright install chromium`,
 or point `PLAYWRIGHT_BROWSERS_PATH` at a folder that already has one.
@@ -48,6 +49,13 @@ What it proves, through the built shell at 1024 × 768 by touch and 1280 × 900 
 channels of each radio of the Comm Plan Editor stand in at least two columns, read down then across, and each frequency fits in its
 field; a changed frequency is marked and shows its ↺ to its left, Tab leads to the next channel and ↺ gives back the value of the
 file; the width guard of the build lets through the widths of `@container canaux (…)` only. **Rebuild `dist/` before running it.**
+
+## Phone fields and touch-ups — `test_retouches.py`
+
+What it proves, through the built shell: on a 360 × 740 touch screen, in the four tools with their filters, the Loadout Editor
+settings and the cloud list open, every text field is set in 16 px at least, holds its text and stays on screen; the button that
+confirms a loss is in the warning colour, and the one that confirms an import keeps the accent; ↺ on a channel whose slots differ
+gives back « — mixed — », also after a language change. **Rebuild `dist/` before running it.**
 
 ## Round trips — `run_roundtrips.py`
 

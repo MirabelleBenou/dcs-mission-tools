@@ -16,6 +16,14 @@ The version shows once, at the bottom of the home screen: a released file shows 
 **Comm Plan Editor**
 - Radio channels are laid out in a grid, read down then across, in two to five columns depending on the width of the card: on a tablet, a card is about half as tall.
 - The note under the group frequency is translated.
+- *↺* on a channel whose slots differ shows *— mixed —* again, instead of the frequency of the first slot.
+
+**On a phone**
+- Text fields are set in 16 px in the four tools, so an iPhone no longer zooms in when one is tapped.
+- The settings of the Loadout Editor and the cloud list of the Weather Editor fit on a 360 px wide screen.
+
+**Everywhere**
+- The button that confirms a loss is in the warning colour.
 
 ## MT-V3.0.0 — 2026-12-24
 
