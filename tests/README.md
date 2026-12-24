@@ -1,6 +1,6 @@
 # Tests
 
-Two benches and two browser tests, all run **from the repository root**. None touches the repository: the missions they write
+Two benches and three browser tests, all run **from the repository root**. None touches the repository: the missions they write
 go to a temporary folder.
 
 | Bench | Command | Needs |
@@ -9,6 +9,7 @@ go to a temporary folder.
 | Round trips | `python3 -B tests/run_roundtrips.py [mission.miz ...]` | Python 3.10 or later, `pip install playwright lupa`, a Chromium for Playwright, `dist/dcs_mission_tools.html` built |
 | One mission, one save | `python3 -B -m pytest -q tests/test_une_sauvegarde.py` | the same, and `pytest` |
 | Date, time and credits | `python3 -B -m pytest -q tests/test_date_credits.py` | the same, and `pytest` |
+| Channel grid | `python3 -B -m pytest -q tests/test_grille_canaux.py` | the same, and `pytest` |
 
 `pip install -r tests/requirements.txt` installs the Python packages. Playwright needs a Chromium: either `playwright install chromium`,
 or point `PLAYWRIGHT_BROWSERS_PATH` at a folder that already has one.
@@ -40,6 +41,13 @@ the time on 24 hours, with or without separators, and writes them in the `.miz`;
 field are refused; a language change rewrites a date and keeps a refused one; an untouched start time keeps its seconds; the
 credits open from their *i* with the keyboard and close with Escape, which in the Loadout Editor composer closes them alone; a
 refused frequency of the Comm Plan Editor stays in its field when the language changes. **Rebuild `dist/` before running it.**
+
+## Channel grid — `test_grille_canaux.py`
+
+What it proves, through the built shell at 1024 × 768 by touch and 1280 × 900 with a mouse: with every type split into variants, the
+channels of each radio of the Comm Plan Editor stand in at least two columns, read down then across, and each frequency fits in its
+field; a changed frequency is marked and shows its ↺ to its left, Tab leads to the next channel and ↺ gives back the value of the
+file; the width guard of the build lets through the widths of `@container canaux (…)` only. **Rebuild `dist/` before running it.**
 
 ## Round trips — `run_roundtrips.py`
 

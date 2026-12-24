@@ -11,7 +11,13 @@ Each release is a GitHub release tagged `MT-V<major>.<minor>.<patch>` (up to 2.0
 
 The version shows once, at the bottom of the home screen: a released file shows its release number (`MT-V2.1.0`); between two releases, the hosted version shows its build number — `MT-V2.1.0+3` is the third update since 2.1.0.
 
-## MT-V3.0.0 — 2026-12-23
+## Unreleased
+
+**Comm Plan Editor**
+- Radio channels are laid out in a grid, read down then across, in two to five columns depending on the width of the card: on a tablet, a card is about half as tall.
+- The note under the group frequency is translated.
+
+## MT-V3.0.0 — 2026-12-24
 
 **One mission, one save**
 - Leaving a tool keeps its changes in the mission, with no question and no download: the next tool starts from them.
