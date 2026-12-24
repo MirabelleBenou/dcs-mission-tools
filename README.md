@@ -110,7 +110,7 @@ The Loadout Editor **applies a loadout that already exists in the mission** — 
 
 ![board](docs/screenshots/landing.jpg)
 
-**Comm Plan Editor** — every flight's radios and presets, channels numbered as in the cockpit
+**Comm Plan Editor** — every flight's radios and presets in a grid, channels numbered as in the cockpit
 
 ![comm-plan-editor](docs/screenshots/comm_plan_editor.jpg)
 
